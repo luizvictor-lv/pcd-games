@@ -49,7 +49,7 @@ export function LetterRoulette({ letter, until, now }: { letter: string; until: 
   const landing = left < 350
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 bg-board/95 p-6" role="status" aria-live="polite">
+    <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 bg-board p-6" role="status" aria-live="polite">
       <p className="text-2xl font-extrabold">Sorteando a letra…</p>
       <div className="relative">
         {/* "ponteiro" da roleta */}

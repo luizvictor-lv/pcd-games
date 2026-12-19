@@ -119,12 +119,12 @@ function StopPlay({ state, uid }: { state: RoomState; uid: string }) {
       {/* Cabeçalho fixo: letra + tempo sempre à vista enquanto rola a tela */}
       <div className="sticky top-0 z-30 -mx-5 px-5 pt-2 pb-3" style={{ background: 'var(--color-board)' }}>
         <div className="flex items-center gap-3">
-          <span className="tile h-16 w-16 shrink-0 -rotate-3 text-4xl" aria-label={`Letra ${payload.letter}`}>
-            {payload.letter}
+          <span className="tile h-16 w-16 shrink-0 -rotate-3 text-4xl" aria-label={spinning ? 'Sorteando a letra' : `Letra ${payload.letter}`}>
+            {spinning ? '?' : payload.letter}
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-paper/85">
-              Rodada {room.currentRound} de {room.config.rounds}, letra {payload.letter}
+              Rodada {room.currentRound} de {room.config.rounds}{spinning ? '' : `, letra ${payload.letter}`}
             </p>
             <div className="mt-1.5">
               {isStopping ? (
@@ -155,7 +155,7 @@ function StopPlay({ state, uid }: { state: RoomState; uid: string }) {
                 autoCorrect="off"
                 enterKeyHint="next"
                 onChange={(e) => setAnswers((cur) => ({ ...cur, [theme]: e.target.value }))}
-                placeholder={`${payload.letter}…`}
+                placeholder={spinning ? '' : `${payload.letter}…`}
                 className={`field disabled:opacity-60 ${wrong ? '!border-coral !bg-[#fff0f0]' : ''}`}
               />
               {wrong && <span className="mt-1 block text-sm font-bold text-[#d22f2f]">Não começa com {payload.letter}</span>}
