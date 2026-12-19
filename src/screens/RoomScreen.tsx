@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { App as CapApp } from '@capacitor/app'
-import { Button, ErrorBanner, FullScreenMessage, Spinner } from '../components/ui'
+import { Button, ErrorBanner, FullScreenMessage, Logo, Spinner } from '../components/ui'
 import { useRoomState } from '../hooks/useRoomState'
 import { useHostEngine } from '../hooks/useHostEngine'
 import { finishNow, leaveRoom } from '../services/gameService'
@@ -54,18 +54,20 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
   }
 
   const r = room!
-  const title = r.gameType === 'quiz' ? '📖 Quiz Bíblico' : '✋ Stop'
+  const title = r.gameType === 'quiz' ? 'Quiz Bíblico' : 'Stop'
 
   return (
-    <div className="safe-top safe-bottom mx-auto flex min-h-full w-full max-w-md flex-col gap-4 px-4">
+    <div className="safe-top safe-bottom mx-auto flex min-h-svh w-full max-w-md flex-col gap-4 px-5">
       <header className="flex items-center gap-3 pt-2">
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-black">{title}</p>
-          <p className="text-xs font-bold text-muted">
-            Sala {r.code} · {state.players.length} jogando{state.isHost ? ' · você é o anfitrião 👑' : ''}
+        <Logo size="sm" />
+        <div className="min-w-0 flex-1 pl-1">
+          <p className="truncate text-lg leading-tight font-extrabold">{title}</p>
+          <p className="truncate text-sm font-medium text-paper/80">
+            Sala {r.code}, {state.players.length} {state.players.length === 1 ? 'pessoa' : 'pessoas'}
+            {state.isHost ? ', você comanda 👑' : ''}
           </p>
         </div>
-        <button onClick={() => setConfirmLeave(true)} className="rounded-xl bg-panel-2 px-3 py-2 text-sm font-bold text-muted">
+        <button onClick={() => setConfirmLeave(true)} className="rounded-lg border-2 border-paper/60 px-3 py-1.5 text-sm font-bold">
           Sair
         </button>
       </header>
@@ -81,11 +83,11 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
       </main>
 
       {confirmLeave && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4" onClick={() => setConfirmLeave(false)}>
-          <div className="safe-bottom animate-pop w-full max-w-md rounded-3xl border border-line bg-panel p-5" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-lg font-black">Sair da sala?</h3>
-            <p className="mt-1 text-sm text-muted">
-              {state.isHost ? 'Outro jogador vira o anfitrião.' : 'Você pode entrar de novo com o código.'}
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/60 p-4" onClick={() => setConfirmLeave(false)}>
+          <div className="card safe-bottom animate-pop w-full max-w-md p-5" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-xl font-extrabold">Sair da sala?</h3>
+            <p className="mt-1 text-soft">
+              {state.isHost ? 'Outra pessoa da sala passa a comandar a partida.' : 'Dá para voltar depois com o mesmo código.'}
             </p>
             <div className="mt-4 flex flex-col gap-2">
               <Button variant="danger" onClick={leave} loading={leaving}>
@@ -102,7 +104,7 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
                   Encerrar partida para todos
                 </Button>
               )}
-              <Button variant="ghost" onClick={() => setConfirmLeave(false)}>
+              <Button variant="secondary" onClick={() => setConfirmLeave(false)}>
                 Continuar jogando
               </Button>
             </div>

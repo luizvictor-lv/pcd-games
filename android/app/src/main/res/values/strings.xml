@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Rodada</string>
-    <string name="title_activity_main">Rodada</string>
+    <string name="app_name">PCD Games</string>
+    <string name="title_activity_main">PCD Games</string>
     <string name="package_name">com.luizvictor.rodada</string>
     <string name="custom_url_scheme">com.luizvictor.rodada</string>
 </resources>

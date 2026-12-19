@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Card, ErrorBanner } from '../components/ui'
+import { Button, ErrorBanner, Logo, Spinner } from '../components/ui'
 import { firebaseConfigured } from '../lib/firebase'
 import { DEFAULT_THEMES } from '../data/stopData'
 import {
@@ -45,84 +45,84 @@ export function Home({ onEnter }: { onEnter: (s: Session) => void }) {
   }
 
   return (
-    <div className="safe-top safe-bottom mx-auto flex min-h-full w-full max-w-md flex-col gap-5 px-4">
-      <header className="pt-6 text-center">
-        <h1 className="bg-gradient-to-r from-brand to-brand-2 bg-clip-text text-5xl font-black tracking-tight text-transparent">
-          Rodada
-        </h1>
-        <p className="mt-1 text-muted">Quiz bíblico e Stop com a galera, em tempo real</p>
+    <div className="safe-top safe-bottom mx-auto flex min-h-svh w-full max-w-md flex-col gap-6 px-5">
+      <header className="flex flex-col items-center gap-4 pt-8 text-center">
+        <Logo />
+        <p className="max-w-64 text-lg font-medium text-paper/85">Quiz bíblico e Stop para jogar com a galera, cada um no seu celular.</p>
       </header>
 
-      {!firebaseConfigured && (
-        <ErrorBanner message="Firebase não configurado. Preencha o arquivo .env e gere o app de novo." />
-      )}
+      {!firebaseConfigured && <ErrorBanner message="Firebase não configurado. Preencha o arquivo .env e gere o app de novo." />}
 
-      <Card>
-        <label htmlFor="nick" className="mb-2 block text-sm font-bold text-muted">
-          Seu apelido
-        </label>
-        <input
-          id="nick"
-          value={nickname}
-          maxLength={20}
-          autoComplete="nickname"
-          onChange={(e) => setNickname(e.target.value)}
-          placeholder="Ex.: Luiz"
-          className="w-full rounded-2xl border border-line bg-ink px-4 py-3 text-lg font-bold outline-none focus:border-brand"
-        />
-      </Card>
-
-      <div className="grid grid-cols-2 gap-2 rounded-2xl bg-panel p-1">
-        {(['create', 'join'] as const).map((m) => (
-          <button
-            key={m}
-            onClick={() => setMode(m)}
-            className={`rounded-xl py-2.5 font-extrabold transition ${mode === m ? 'bg-panel-2 text-white' : 'text-muted'}`}
-          >
-            {m === 'create' ? 'Criar sala' : 'Entrar com código'}
-          </button>
-        ))}
-      </div>
-
-      {mode === 'create' ? (
-        <div className="flex flex-col gap-3">
-          <GameCard
-            emoji="📖"
-            title="Quiz Bíblico"
-            text="Perguntas de múltipla escolha. Quem acerta mais rápido ganha mais pontos."
-            loading={busy === 'quiz'}
-            disabled={!!busy || !nickname.trim()}
-            onClick={() => create('quiz')}
-          />
-          <GameCard
-            emoji="✋"
-            title="Stop (Adedonha)"
-            text="Sorteia a letra, todo mundo escreve e a turma vota nas respostas."
-            loading={busy === 'stop'}
-            disabled={!!busy || !nickname.trim()}
-            onClick={() => create('stop')}
-          />
-        </div>
-      ) : (
-        <Card className="flex flex-col gap-3">
-          <label htmlFor="code" className="text-sm font-bold text-muted">
-            Código da sala
+      <div className="card flex flex-col gap-4 p-4">
+        <div>
+          <label htmlFor="nick" className="mb-1.5 block font-bold">
+            Como te chamam?
           </label>
           <input
-            id="code"
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5))}
-            placeholder="ABCDE"
-            inputMode="text"
-            autoCapitalize="characters"
-            autoCorrect="off"
-            className="w-full rounded-2xl border border-line bg-ink px-4 py-3 text-center text-3xl font-black tracking-[0.4em] outline-none focus:border-brand"
+            id="nick"
+            value={nickname}
+            maxLength={20}
+            autoComplete="nickname"
+            onChange={(e) => setNickname(e.target.value)}
+            placeholder="Seu apelido"
+            className="field"
           />
-          <Button onClick={join} loading={busy === 'join'} disabled={!!busy || code.length !== 5 || !nickname.trim()}>
-            Entrar
-          </Button>
-        </Card>
-      )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-1 rounded-xl border-[2.5px] border-ink bg-paper-2 p-1" role="tablist">
+          {(['create', 'join'] as const).map((m) => (
+            <button
+              key={m}
+              role="tab"
+              aria-selected={mode === m}
+              onClick={() => setMode(m)}
+              className={`rounded-lg py-2 text-sm font-bold transition ${mode === m ? 'bg-ink text-paper' : 'text-soft'}`}
+            >
+              {m === 'create' ? 'Criar sala' : 'Entrar com código'}
+            </button>
+          ))}
+        </div>
+
+        {mode === 'create' ? (
+          <div className="flex flex-col gap-3">
+            <GameCard
+              emoji="📖"
+              color="bg-sky"
+              title="Quiz Bíblico"
+              text="Múltipla escolha. Quem acerta mais rápido leva mais pontos."
+              loading={busy === 'quiz'}
+              disabled={!!busy || !nickname.trim()}
+              onClick={() => create('quiz')}
+            />
+            <GameCard
+              emoji="✋"
+              color="bg-coral"
+              title="Stop"
+              text="Sorteia a letra, todo mundo escreve e a turma vota."
+              loading={busy === 'stop'}
+              disabled={!!busy || !nickname.trim()}
+              onClick={() => create('stop')}
+            />
+            {!nickname.trim() && <p className="text-center text-sm text-soft">Escreva seu apelido para escolher um jogo.</p>}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <input
+              aria-label="Código da sala"
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5))}
+              placeholder="ABCDE"
+              inputMode="text"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              className="field text-center text-3xl font-extrabold tracking-[0.35em]"
+            />
+            <Button onClick={join} loading={busy === 'join'} disabled={!!busy || code.length !== 5 || !nickname.trim()}>
+              Entrar na sala
+            </Button>
+          </div>
+        )}
+      </div>
 
       <ErrorBanner message={error} onClose={() => setError(null)} />
     </div>
@@ -131,6 +131,7 @@ export function Home({ onEnter }: { onEnter: (s: Session) => void }) {
 
 function GameCard(props: {
   emoji: string
+  color: string
   title: string
   text: string
   loading: boolean
@@ -141,14 +142,16 @@ function GameCard(props: {
     <button
       onClick={props.onClick}
       disabled={props.disabled}
-      className="flex items-center gap-4 rounded-3xl border border-line bg-panel p-4 text-left transition active:scale-[.98] disabled:opacity-50"
+      className="btn btn-paper !justify-start gap-3 !p-3 text-left disabled:!opacity-50"
     >
-      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-panel-2 text-3xl">{props.emoji}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-lg font-black">{props.title}</span>
-        <span className="block text-sm text-muted">{props.text}</span>
+      <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border-[2.5px] border-ink text-3xl ${props.color}`}>
+        {props.emoji}
       </span>
-      <span className="text-2xl text-muted">{props.loading ? '…' : '›'}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xl font-extrabold">{props.title}</span>
+        <span className="block text-sm font-medium text-soft">{props.text}</span>
+      </span>
+      {props.loading && <Spinner small />}
     </button>
   )
 }

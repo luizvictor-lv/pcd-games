@@ -11,7 +11,8 @@ export function FinalScreen({ state, uid, onLeave }: { state: RoomState; uid: st
   const ranked = [...state.players].sort((a, b) => b.score - a.score)
   const podium = [ranked[1], ranked[0], ranked[2]]
   const heights = ['h-20', 'h-28', 'h-14']
-  const medals = ['🥈', '🥇', '🥉']
+  const places = ['2º', '1º', '3º']
+  const colors = ['bg-sky', 'bg-sun', 'bg-coral']
 
   async function again() {
     setBusy(true)
@@ -26,16 +27,19 @@ export function FinalScreen({ state, uid, onLeave }: { state: RoomState; uid: st
 
   return (
     <div className="flex flex-col gap-5">
-      <h2 className="pt-2 text-center text-3xl font-black">Fim de jogo! 🏆</h2>
+      <h2 className="pt-2 text-center text-3xl font-extrabold">{ranked[0] ? `${ranked[0].nickname} venceu!` : 'Fim de jogo'}</h2>
 
       <div className="flex items-end justify-center gap-2">
         {podium.map((p, i) =>
           p ? (
             <div key={p.id} className="animate-pop flex w-1/3 max-w-28 flex-col items-center gap-1">
-              <span className="text-3xl">{medals[i]}</span>
-              <span className="w-full truncate text-center text-sm font-black">{p.nickname}</span>
-              <span className="text-xs font-bold text-muted">{p.score} pts</span>
-              <div className={`w-full rounded-t-2xl bg-gradient-to-t from-brand to-brand-2 ${heights[i]}`} />
+              <span className="w-full truncate text-center font-extrabold">{p.nickname}</span>
+              <span className="text-sm font-semibold text-paper/80">{p.score} pontos</span>
+              <div
+                className={`flex w-full items-start justify-center rounded-t-xl border-[2.5px] border-b-0 border-ink pt-2 text-2xl font-extrabold text-ink ${colors[i]} ${heights[i]}`}
+              >
+                {places[i]}
+              </div>
             </div>
           ) : (
             <div key={i} className="w-1/3 max-w-28" />
@@ -53,7 +57,7 @@ export function FinalScreen({ state, uid, onLeave }: { state: RoomState; uid: st
           Jogar de novo
         </Button>
       ) : (
-        <p className="text-center text-sm font-bold text-muted">O anfitrião pode iniciar outra partida.</p>
+        <p className="text-center font-semibold text-paper/85">O anfitrião pode começar outra partida.</p>
       )}
       <Button variant="secondary" onClick={onLeave}>
         Sair da sala

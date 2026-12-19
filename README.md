@@ -1,4 +1,4 @@
-# Rodada — Quiz Bíblico + Stop em tempo real
+# PCD Games: Quiz Bíblico + Stop em tempo real
 
 App Android (APK) para jogar com amigos. React + TypeScript + Vite + Tailwind, empacotado com Capacitor.
 

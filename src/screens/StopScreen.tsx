@@ -101,33 +101,33 @@ function StopPlay({ state, uid }: { state: RoomState; uid: string }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-4">
-        <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl bg-gradient-to-br from-brand to-brand-2 text-5xl font-black shadow-lg shadow-brand/30">
+        <span className="tile h-24 w-24 shrink-0 -rotate-3 text-6xl" aria-label={`Letra ${payload.letter}`}>
           {payload.letter}
-        </div>
+        </span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-muted">
+          <p className="font-semibold text-paper/85">
             Rodada {room.currentRound} de {room.config.rounds}
           </p>
-          <p className="font-black">Tudo começando com “{payload.letter}”</p>
+          <p className="text-xl leading-tight font-extrabold">Palavras com {payload.letter}</p>
           <div className="mt-2">{!isStopping && <TimerBar endsAt={room.endsAt} durationMs={room.durationMs} now={now} />}</div>
         </div>
       </div>
 
       {isStopping && (
-        <Card className="animate-pop border-bad/60 bg-bad/15 text-center">
-          <p className="text-3xl font-black">STOP! ✋</p>
-          <p className="text-sm font-bold text-muted">por {payload.stoppedBy ?? 'alguém'} · enviando respostas…</p>
-        </Card>
+        <div className="card animate-pop !bg-coral p-4 text-center !text-paper">
+          <p className="text-4xl font-extrabold">STOP!</p>
+          <p className="font-semibold">{payload.stoppedBy ?? 'Alguém'} parou a rodada. Enviando as respostas…</p>
+        </div>
       )}
 
-      <div className="flex flex-col gap-3">
+      <div className="card flex flex-col gap-3 p-4">
         {payload.themes.map((theme) => {
           const v = answers[theme] ?? ''
           const n = normalize(v)
           const wrong = n.length > 0 && n[0] !== L
           return (
             <label key={theme} className="block">
-              <span className="mb-1 block text-sm font-bold text-muted">{theme}</span>
+              <span className="mb-1 block font-bold">{theme}</span>
               <input
                 value={v}
                 disabled={isStopping}
@@ -137,9 +137,9 @@ function StopPlay({ state, uid }: { state: RoomState; uid: string }) {
                 enterKeyHint="next"
                 onChange={(e) => setAnswers((cur) => ({ ...cur, [theme]: e.target.value }))}
                 placeholder={`${payload.letter}…`}
-                className={`w-full rounded-2xl border bg-ink px-4 py-3 text-lg font-bold outline-none disabled:opacity-60 ${wrong ? 'border-bad' : 'border-line focus:border-brand'}`}
+                className={`field disabled:opacity-60 ${wrong ? '!border-coral !bg-[#fff0f0]' : ''}`}
               />
-              {wrong && <span className="mt-1 block text-xs font-bold text-bad">Não começa com {payload.letter}</span>}
+              {wrong && <span className="mt-1 block text-sm font-bold text-[#d22f2f]">Não começa com {payload.letter}</span>}
             </label>
           )
         })}
@@ -148,13 +148,13 @@ function StopPlay({ state, uid }: { state: RoomState; uid: string }) {
       <ErrorBanner message={error} onClose={() => setError(null)} />
 
       {!isStopping && (
-        <div className="safe-bottom sticky bottom-0 -mx-4 bg-gradient-to-t from-ink via-ink to-transparent px-4 pt-4">
+        <div className="safe-bottom sticky bottom-0 -mx-5 px-5 pt-3" style={{ background: 'linear-gradient(transparent, var(--color-board) 35%)' }}>
           <button
             onClick={stop}
             disabled={!filled || stopping}
-            className={`flex h-16 w-full items-center justify-center rounded-2xl font-black text-white transition active:scale-[.98] disabled:bg-panel-2 disabled:text-muted ${filled ? 'animate-ring bg-bad text-2xl tracking-wider' : 'text-base'}`}
+            className={`btn !min-h-16 ${filled ? 'btn-coral animate-ready text-3xl font-extrabold' : 'btn-paper !opacity-100 text-base !text-soft'}`}
           >
-            {stopping ? <Spinner small /> : filled ? 'STOP! ✋' : 'Preencha tudo para dar STOP'}
+            {stopping ? <Spinner small /> : filled ? 'STOP!' : 'Preencha todos os temas para dar STOP'}
           </button>
         </div>
       )}
@@ -191,9 +191,9 @@ function buildGroups(state: RoomState, payload: StopPayload): Group[] {
 }
 
 const VOTE_BTNS: { vote: StopResult; label: string; on: string }[] = [
-  { vote: 'valid', label: '✓ Vale', on: 'bg-ok text-white' },
-  { vote: 'duplicate', label: '= Repetida', on: 'bg-warn text-ink' },
-  { vote: 'invalid', label: '✗ Não vale', on: 'bg-bad text-white' },
+  { vote: 'valid', label: 'Vale', on: 'bg-mint' },
+  { vote: 'duplicate', label: 'Repetida', on: 'bg-sun' },
+  { vote: 'invalid', label: 'Não vale', on: 'bg-coral text-paper' },
 ]
 
 function StopVoting({ state, uid }: { state: RoomState; uid: string }) {
@@ -259,20 +259,17 @@ function StopVoting({ state, uid }: { state: RoomState; uid: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-muted">Votação · letra {payload.letter}</p>
-            <p className="font-black">As respostas são anônimas. Vale ou não vale?</p>
-          </div>
+      <div className="flex items-center gap-4">
+        <span className="tile h-16 w-16 shrink-0 -rotate-3 text-4xl">{payload.letter}</span>
+        <div>
+          <p className="text-xl leading-tight font-extrabold">Hora de votar</p>
+          <p className="font-medium text-paper/85">Ninguém sabe de quem é cada resposta.</p>
         </div>
-        <div className="mt-3">
-          <TimerBar endsAt={room.endsAt} durationMs={room.durationMs} now={now} />
-        </div>
-      </Card>
+      </div>
+      <TimerBar endsAt={room.endsAt} durationMs={room.durationMs} now={now} />
 
       {state.stopAnswers.length === 0 && (
-        <div className="flex flex-col items-center gap-2 py-8 text-muted">
+        <div className="flex flex-col items-center gap-2 py-8 font-semibold">
           <Spinner />
           Juntando as respostas…
         </div>
@@ -282,8 +279,8 @@ function StopVoting({ state, uid }: { state: RoomState; uid: string }) {
         const list = groups.filter((g) => g.theme === theme)
         return (
           <section key={theme} className="flex flex-col gap-2">
-            <h3 className="px-1 text-sm font-black uppercase tracking-wider text-muted">{theme}</h3>
-            {list.length === 0 && <p className="px-1 text-sm text-muted/70">Ninguém respondeu.</p>}
+            <h3 className="px-1 text-lg font-extrabold">{theme}</h3>
+            {list.length === 0 && <p className="px-1 text-paper/75">Ninguém respondeu este tema.</p>}
             {list.map((g) => {
               const onlyMine = g.owners.every((p) => p === uid)
               const includesMine = g.owners.includes(uid)
@@ -294,24 +291,27 @@ function StopVoting({ state, uid }: { state: RoomState; uid: string }) {
               return (
                 <Card key={g.key} className="flex flex-col gap-3 p-3">
                   <div className="flex items-start gap-2">
-                    <span className="min-w-0 flex-1 text-lg font-black break-words">{g.text}</span>
+                    <span className="min-w-0 flex-1 text-xl font-extrabold break-words">{g.text}</span>
                     {g.owners.length > 1 && (
-                      <span className="shrink-0 rounded-full bg-warn/20 px-2 py-0.5 text-xs font-bold text-warn">
+                      <span className="chip shrink-0 bg-sun !py-0.5 !text-xs">
                         {g.owners.length}× igual
                       </span>
                     )}
-                    {includesMine && <span className="shrink-0 rounded-full bg-brand/30 px-2 py-0.5 text-xs font-bold">sua</span>}
+                    {includesMine && <span className="chip shrink-0 bg-sky !py-0.5 !text-xs">sua</span>}
                   </div>
 
                   {g.wrongLetter ? (
-                    <p className="text-sm font-bold text-bad">✗ Não começa com {payload.letter} (anulada)</p>
+                    <p className="text-sm font-bold text-[#d22f2f]">Não começa com {payload.letter}, então não conta.</p>
                   ) : verdict ? (
-                    <p className={`text-sm ${verdict.valid === false ? 'text-bad' : verdict.valid ? 'text-ok' : 'text-muted'}`}>
-                      {verdict.source === 'ai' ? '🤖' : '📘'} {verdict.valid === false ? 'Parece inválida:' : verdict.valid ? 'Parece válida:' : ''}{' '}
-                      <span className="text-muted">{verdict.reason}</span>
+                    <p className="card-flat px-3 py-2 text-sm">
+                      <span className="font-bold">
+                        {verdict.source === 'ai' ? '🤖 Palpite da IA' : '📘 Dicionário do jogo'}
+                        {verdict.valid === false ? ': parece que não vale. ' : verdict.valid ? ': parece que vale. ' : ': '}
+                      </span>
+                      <span className="text-soft">{verdict.reason}</span>
                     </p>
                   ) : (
-                    <p className="text-xs text-muted/70">Verificando…</p>
+                    <p className="text-sm text-soft">Conferindo a palavra…</p>
                   )}
 
                   {!g.wrongLetter && !onlyMine && (
@@ -320,15 +320,15 @@ function StopVoting({ state, uid }: { state: RoomState; uid: string }) {
                         <button
                           key={b.vote}
                           onClick={() => vote(g, b.vote)}
-                          className={`rounded-xl py-2 text-sm font-extrabold transition active:scale-95 ${myVote === b.vote ? b.on : 'bg-panel-2 text-muted'}`}
+                          className={`rounded-lg border-2 border-ink py-2 text-sm font-bold transition active:scale-95 ${myVote === b.vote ? b.on : 'bg-paper text-ink'}`}
                         >
                           {b.label}
-                          {t[b.vote] > 0 && <span className="ml-1 opacity-70">{t[b.vote]}</span>}
+                          {t[b.vote] > 0 && <span className="ml-1 opacity-70">({t[b.vote]})</span>}
                         </button>
                       ))}
                     </div>
                   )}
-                  {onlyMine && !g.wrongLetter && <p className="text-xs text-muted">Os outros estão votando na sua resposta.</p>}
+                  {onlyMine && !g.wrongLetter && <p className="text-sm text-soft">A turma está votando na sua resposta.</p>}
                 </Card>
               )
             })}
@@ -337,7 +337,7 @@ function StopVoting({ state, uid }: { state: RoomState; uid: string }) {
       })}
 
       <ErrorBanner message={error} onClose={() => setError(null)} />
-      <p className="text-center text-xs text-muted">Sem voto, a resposta vale. Respostas iguais no mesmo tema valem 5 pontos.</p>
+      <p className="text-center text-sm font-medium text-paper/80">Resposta sem voto vale. Resposta igual à de outra pessoa vale 5 pontos.</p>
       {state.isHost && (
         <Button variant="secondary" onClick={endVoting} loading={ending}>
           Encerrar votação
@@ -351,9 +351,9 @@ function StopVoting({ state, uid }: { state: RoomState; uid: string }) {
 // 3) Resultado da rodada
 // ---------------------------------------------------------------------
 const RESULT_STYLE: Record<StopResult, string> = {
-  valid: 'bg-ok/20 text-ok',
-  duplicate: 'bg-warn/20 text-warn',
-  invalid: 'bg-bad/20 text-bad',
+  valid: 'bg-mint',
+  duplicate: 'bg-sun',
+  invalid: 'bg-coral text-paper',
 }
 
 function StopReveal({ state, uid }: { state: RoomState; uid: string }) {
@@ -383,23 +383,23 @@ function StopReveal({ state, uid }: { state: RoomState; uid: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card className="text-center">
-        <p className="text-xs font-bold uppercase tracking-wider text-muted">Resultado · letra {payload.letter}</p>
-        <p className="text-2xl font-black">{deltas[uid] ? `Você fez +${deltas[uid]} 🎉` : 'Rodada difícil! 😅'}</p>
-      </Card>
+      <div className="flex items-center gap-4">
+        <span className="tile h-16 w-16 shrink-0 -rotate-3 text-4xl">{payload.letter}</span>
+        <p className="text-2xl leading-tight font-extrabold">{deltas[uid] ? `Você fez ${deltas[uid]} pontos nesta rodada` : 'Rodada difícil, nenhum ponto'}</p>
+      </div>
 
       {payload.themes.map((theme) => (
         <Card key={theme} className="p-3">
-          <h3 className="mb-2 text-sm font-black uppercase tracking-wider text-muted">{theme}</h3>
+          <h3 className="mb-2 font-extrabold">{theme}</h3>
           <ul className="flex flex-col gap-1.5">
             {state.stopAnswers.map((a) => {
               const r = results[`${a.playerId}|${theme}`]
               const text = (a.answers[theme] ?? '').trim()
               return (
                 <li key={a.id} className="flex items-center gap-2 text-sm">
-                  <span className="w-20 shrink-0 truncate font-bold text-muted">{nameOf(a.playerId)}</span>
+                  <span className="w-24 shrink-0 truncate text-soft">{nameOf(a.playerId)}</span>
                   <span className="min-w-0 flex-1 truncate font-bold">{text || '—'}</span>
-                  {r && <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-black ${RESULT_STYLE[r.result]}`}>{r.points}</span>}
+                  {r && <span className={`w-9 shrink-0 rounded-md border-2 border-ink py-0.5 text-center text-xs font-extrabold ${RESULT_STYLE[r.result]}`}>{r.points}</span>}
                 </li>
               )
             })}
@@ -408,17 +408,17 @@ function StopReveal({ state, uid }: { state: RoomState; uid: string }) {
       ))}
 
       <Card>
-        <h3 className="mb-3 font-black">Placar</h3>
+        <h3 className="mb-3 text-lg font-extrabold">Placar</h3>
         <Scoreboard players={state.players} meId={uid} hostUid={room.hostUid} deltas={deltas} />
       </Card>
 
       <ErrorBanner message={error} onClose={() => setError(null)} />
       {state.isHost ? (
         <Button onClick={next} loading={busy}>
-          {isLast ? 'Ver resultado final' : 'Próxima rodada'}
+          {isLast ? 'Ver o resultado final' : 'Próxima rodada'}
         </Button>
       ) : (
-        <p className="text-center text-sm font-bold text-muted">Esperando o anfitrião…</p>
+        <p className="text-center font-semibold text-paper/85">Esperando o anfitrião seguir…</p>
       )}
     </div>
   )

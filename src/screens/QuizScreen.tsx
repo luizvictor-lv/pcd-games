@@ -7,8 +7,8 @@ import { tap } from '../lib/haptics'
 import type { QuizPayload } from '../types'
 import type { RoomState } from '../hooks/useRoomState'
 
-const COLORS = ['bg-opt-a', 'bg-opt-b', 'bg-opt-c', 'bg-opt-d']
-const SHAPES = ['▲', '◆', '●', '■']
+const LETTERS = ['A', 'B', 'C', 'D']
+const BADGES = ['bg-sky', 'bg-sun', 'bg-mint', 'bg-coral']
 const AUTO_NEXT_MS = 9000
 
 export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
@@ -71,7 +71,7 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
 
   if (!payload) {
     return (
-      <div className="flex flex-col items-center gap-3 py-16 text-muted">
+      <div className="flex flex-col items-center gap-3 py-16 font-semibold">
         <Spinner />
         Preparando a pergunta…
       </div>
@@ -85,34 +85,39 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <span className="font-semibold text-paper/85">
+          Pergunta {room.currentRound} de {room.config.rounds}
+        </span>
+        {payload.reformulated && <span className="text-sm font-semibold text-paper/70">✨ reescrita pela IA</span>}
+      </div>
       {!reveal && <TimerBar endsAt={room.endsAt} durationMs={room.durationMs} now={now} />}
 
-      <Card className="animate-pop" key={gr}>
-        <p className="text-xs font-bold uppercase tracking-wider text-muted">
-          Pergunta {room.currentRound} de {room.config.rounds}
-          {payload.reformulated && ' · ✨ reformulada'}
-        </p>
-        <h2 className="mt-2 text-xl leading-snug font-black">{payload.question}</h2>
-        {reveal && payload.reference && <p className="mt-2 text-sm text-muted">📜 {payload.reference}</p>}
-      </Card>
+      <div className="card animate-pop p-5" key={gr}>
+        <h2 className="text-2xl leading-tight font-extrabold text-balance">{payload.question}</h2>
+        {reveal && payload.reference && <p className="mt-2 font-medium text-soft">📜 {payload.reference}</p>}
+      </div>
 
-      <div className="grid grid-cols-1 gap-3">
+      <div className="flex flex-col gap-3">
         {payload.options.map((opt, i) => {
           const isChosen = chosen === i
           const isRight = reveal && correct === i
           const isWrongPick = reveal && isChosen && correct !== i
-          const dim = (reveal && !isRight && !isChosen) || (!reveal && chosen != null && !isChosen)
+          const dim = (reveal && !isRight && !isWrongPick) || (!reveal && chosen != null && !isChosen)
+          const bg = isRight ? 'bg-mint' : isWrongPick ? 'bg-coral !text-paper' : isChosen ? 'bg-sun' : 'bg-paper'
           return (
             <button
               key={i}
               onClick={() => answer(i)}
               disabled={chosen != null || reveal || timeUp}
-              className={`relative flex min-h-16 items-center gap-3 rounded-2xl px-4 py-3 text-left text-lg font-extrabold text-white shadow-md transition active:scale-[.98] ${COLORS[i % 4]} ${dim ? 'opacity-35' : ''} ${isChosen && !reveal ? 'ring-4 ring-white' : ''} ${isRight ? 'ring-4 ring-ok' : ''}`}
+              className={`btn !justify-start !min-h-16 gap-3 text-left text-lg disabled:!opacity-100 ${bg} ${dim ? '!opacity-45' : ''}`}
             >
-              <span className="text-xl opacity-80">{SHAPES[i % 4]}</span>
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-[2.5px] border-ink font-extrabold text-ink ${BADGES[i % 4]}`}>
+                {LETTERS[i]}
+              </span>
               <span className="flex-1 break-words">{opt}</span>
-              {isRight && <span className="text-2xl">✅</span>}
-              {isWrongPick && <span className="text-2xl">❌</span>}
+              {isRight && <span className="text-xl" aria-label="correta">✔</span>}
+              {isWrongPick && <span className="text-xl" aria-label="errada">✘</span>}
             </button>
           )
         })}
@@ -121,33 +126,33 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
       <ErrorBanner message={error} onClose={() => setError(null)} />
 
       {!reveal && (
-        <p className="text-center text-sm font-bold text-muted">
-          {chosen != null ? 'Resposta enviada! ' : ''}
-          {answeredCount}/{state.players.length} responderam
+        <p className="text-center font-semibold text-paper/85">
+          {chosen != null ? 'Resposta enviada. ' : ''}
+          {answeredCount} de {state.players.length} já responderam
         </p>
       )}
 
       {reveal && (
         <>
-          <Card className="text-center">
+          <div className={`card p-4 text-center ${myAnswer?.isCorrect ? '!bg-mint' : ''}`}>
             {myAnswer?.isCorrect ? (
-              <p className="text-2xl font-black text-ok">+{myAnswer.points} pontos! 🎉</p>
+              <p className="text-2xl font-extrabold">Acertou! +{myAnswer.points} pontos</p>
             ) : myAnswer ? (
-              <p className="text-xl font-black text-bad">Errou essa 😅</p>
+              <p className="text-xl font-extrabold">Não foi dessa vez</p>
             ) : (
-              <p className="text-xl font-black text-muted">Não respondeu a tempo ⏰</p>
+              <p className="text-xl font-extrabold">O tempo acabou antes da sua resposta</p>
             )}
-          </Card>
+          </div>
           <Card>
-            <h3 className="mb-3 font-black">Placar</h3>
+            <h3 className="mb-3 text-lg font-extrabold">Placar</h3>
             <Scoreboard players={state.players} meId={uid} hostUid={room.hostUid} deltas={deltas} limit={8} />
           </Card>
           {state.isHost ? (
             <Button onClick={next} loading={nextBusy}>
-              {isLast ? 'Ver resultado final' : 'Próxima pergunta'}
+              {isLast ? 'Ver o resultado final' : 'Próxima pergunta'}
             </Button>
           ) : (
-            <p className="text-center text-sm font-bold text-muted">A próxima pergunta já vem…</p>
+            <p className="text-center font-semibold text-paper/85">A próxima pergunta já vem…</p>
           )}
         </>
       )}

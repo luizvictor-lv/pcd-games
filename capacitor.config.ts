@@ -2,9 +2,9 @@ import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
   appId: 'com.luizvictor.rodada',
-  appName: 'Rodada',
+  appName: 'PCD Games',
   webDir: 'dist',
-  android: { backgroundColor: '#0f0a1f' },
+  android: { backgroundColor: '#2b3fe0' },
   plugins: {
     Keyboard: { resize: 'body' },
   },

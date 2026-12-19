@@ -44,26 +44,27 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card className="text-center">
-        <p className="text-sm font-bold text-muted">Código da sala</p>
-        <button onClick={copy} className="mt-1 text-5xl font-black tracking-[0.25em] active:scale-95" aria-label="Copiar código">
-          {room.code}
+    <div className="flex flex-col gap-5">
+      <section className="flex flex-col items-center gap-3 pt-2 text-center">
+        <p className="font-semibold text-paper/85">Passe este código para a galera entrar</p>
+        <button onClick={copy} className="flex gap-1.5 active:scale-95" aria-label={`Copiar código ${room.code}`}>
+          {room.code.split('').map((ch, i) => (
+            <span key={i} className={`tile h-14 w-12 text-3xl ${i % 2 ? 'rotate-2' : '-rotate-2'}`}>
+              {ch}
+            </span>
+          ))}
         </button>
-        <p className="mt-1 text-xs text-muted">{copied ? 'Copiado! ✓' : 'Toque para copiar e mande pra galera'}</p>
-      </Card>
+        <p className="text-sm font-semibold text-paper/75">{copied ? 'Código copiado ✓' : 'Toque no código para copiar'}</p>
+      </section>
 
       <Card>
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-black">Jogadores</h3>
-          <span className="text-sm font-bold text-muted">{state.players.length}/20</span>
+        <div className="mb-3 flex items-baseline justify-between">
+          <h3 className="text-lg font-extrabold">Na sala</h3>
+          <span className="text-sm font-semibold text-soft">{state.players.length} de 20</span>
         </div>
         <ul className="flex flex-wrap gap-2">
           {state.players.map((p) => (
-            <li
-              key={p.id}
-              className={`animate-pop rounded-full px-3 py-1.5 text-sm font-bold ${p.id === uid ? 'bg-brand/30 ring-1 ring-brand' : 'bg-panel-2'}`}
-            >
+            <li key={p.id} className={`chip animate-pop ${p.id === uid ? 'bg-sun' : 'bg-paper-2'}`}>
               {p.id === room.hostUid && '👑 '}
               {p.nickname}
             </li>
@@ -81,15 +82,15 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
 
       {state.isHost ? (
         <div className="flex flex-col gap-2">
-          <Button onClick={start} loading={busy}>
+          <Button onClick={start} loading={busy} className="text-lg">
             Começar partida
           </Button>
           {state.players.length < 2 && (
-            <p className="text-center text-xs text-muted">Dá pra começar sozinho para testar, mas é melhor com 2 ou mais.</p>
+            <p className="text-center text-sm font-medium text-paper/80">Dá para começar sozinho e testar, mas a graça é com 2 ou mais.</p>
           )}
         </div>
       ) : (
-        <p className="py-3 text-center font-bold text-muted">Esperando o anfitrião começar…</p>
+        <p className="py-3 text-center font-semibold text-paper/85">Esperando o anfitrião começar…</p>
       )}
     </div>
   )
@@ -106,7 +107,7 @@ function QuizSettings({
 }) {
   return (
     <Card className="flex flex-col gap-4">
-      <h3 className="font-black">📖 Quiz Bíblico</h3>
+      <h3 className="text-lg font-extrabold">Regras do quiz</h3>
       <Stepper label="Perguntas" value={config.rounds} min={3} max={Math.min(30, QUIZ_QUESTIONS.length)} disabled={!editable} onChange={(rounds) => onChange({ ...config, rounds })} />
       <Stepper label="Tempo por pergunta" value={config.seconds} min={10} max={60} step={5} suffix="s" disabled={!editable} onChange={(seconds) => onChange({ ...config, seconds })} />
       <Toggle
@@ -152,7 +153,7 @@ function StopSettings({
 
   return (
     <Card className="flex flex-col gap-4">
-      <h3 className="font-black">✋ Stop</h3>
+      <h3 className="text-lg font-extrabold">Regras do Stop</h3>
       <Stepper label="Rodadas" value={config.rounds} min={1} max={15} disabled={!editable} onChange={(rounds) => onChange({ ...config, rounds })} />
       <Stepper label="Tempo para escrever" value={config.seconds} min={30} max={180} step={15} suffix="s" disabled={!editable} onChange={(seconds) => onChange({ ...config, seconds })} />
       <Stepper label="Tempo de votação" value={config.votingSeconds} min={20} max={120} step={10} suffix="s" disabled={!editable} onChange={(votingSeconds) => onChange({ ...config, votingSeconds })} />
@@ -164,14 +165,14 @@ function StopSettings({
         onChange={(useAI) => onChange({ ...config, useAI })}
       />
       <div>
-        <p className="mb-2 text-sm font-bold text-muted">Temas ({themes.length}/10)</p>
+        <p className="mb-2 font-semibold">Temas <span className="text-sm font-medium text-soft">({themes.length} de 10, toque para trocar)</span></p>
         <div className="flex flex-wrap gap-2">
           {options.map((t) => (
             <button
               key={t}
               onClick={() => toggle(t)}
               disabled={!editable}
-              className={`rounded-full px-3 py-1.5 text-sm font-bold transition ${themes.includes(t) ? 'bg-brand text-white' : 'bg-panel-2 text-muted'} ${editable ? '' : 'cursor-default'}`}
+              className={`chip transition ${themes.includes(t) ? 'bg-ink text-paper' : 'border-dashed bg-paper text-soft'} ${editable ? '' : 'cursor-default'}`}
             >
               {t}
             </button>
@@ -185,9 +186,9 @@ function StopSettings({
               onKeyDown={(e) => e.key === 'Enter' && addCustom()}
               placeholder="Outro tema…"
               maxLength={24}
-              className="min-w-0 flex-1 rounded-xl border border-line bg-ink px-3 py-2 outline-none focus:border-brand"
+              className="field min-w-0 flex-1 !py-2 !text-base"
             />
-            <button onClick={addCustom} className="rounded-xl bg-panel-2 px-4 font-black">
+            <button onClick={addCustom} className="btn btn-sun !w-auto !min-h-0 px-4 !py-2" aria-label="Adicionar tema">
               +
             </button>
           </div>
