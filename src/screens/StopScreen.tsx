@@ -335,10 +335,9 @@ function StopVoting({ state, uid }: { state: RoomState; uid: string }) {
                     <p className="text-sm font-bold text-[#d22f2f]">Não começa com {payload.letter}, então não conta.</p>
                   ) : verdict ? (
                     <p className="card-flat px-3 py-2 text-sm">
-                      <span className="font-bold">
-                        {verdict.source === 'ai' ? '🤖 Palpite da IA' : '📘 Dicionário do jogo'}
-                        {verdict.valid === false ? ': parece que não vale. ' : verdict.valid ? ': parece que vale. ' : ': '}
-                      </span>
+                      {verdict.valid !== null && (
+                        <span className="font-bold">{verdict.valid ? 'Parece que vale. ' : 'Parece que não vale. '}</span>
+                      )}
                       <span className="text-soft">{verdict.reason}</span>
                     </p>
                   ) : (

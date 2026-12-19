@@ -89,7 +89,6 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
         <span className="font-semibold text-paper/85">
           Pergunta {room.currentRound} de {room.config.rounds}
         </span>
-        {payload.reformulated && <span className="text-sm font-semibold text-paper/70">✨ reescrita pela IA</span>}
       </div>
       {!reveal && <TimerBar endsAt={room.endsAt} durationMs={room.durationMs} now={now} />}
 

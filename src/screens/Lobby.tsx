@@ -147,13 +147,15 @@ function QuizSettings({
       <h3 className="text-lg font-extrabold">Regras do quiz</h3>
       <Stepper label="Perguntas" value={config.rounds} min={3} max={Math.min(30, QUIZ_QUESTIONS.length)} disabled={!editable} onChange={(rounds) => onChange({ ...config, rounds })} />
       <Stepper label="Tempo por pergunta" value={config.seconds} min={10} max={60} step={5} suffix="s" disabled={!editable} onChange={(seconds) => onChange({ ...config, seconds })} />
-      <Toggle
-        label="Reformular perguntas com IA"
-        hint={aiAvailable ? 'Se a IA falhar, usa a pergunta original.' : 'IA não configurada neste app.'}
-        checked={config.useAI && aiAvailable}
-        disabled={!editable || !aiAvailable}
-        onChange={(useAI) => onChange({ ...config, useAI })}
-      />
+      {aiAvailable && (
+        <Toggle
+          label="Variar o texto das perguntas"
+          hint="Cada pergunta aparece escrita de um jeito diferente."
+          checked={config.useAI}
+          disabled={!editable}
+          onChange={(useAI) => onChange({ ...config, useAI })}
+        />
+      )}
     </Card>
   )
 }
@@ -194,13 +196,15 @@ function StopSettings({
       <Stepper label="Rodadas" value={config.rounds} min={1} max={15} disabled={!editable} onChange={(rounds) => onChange({ ...config, rounds })} />
       <Stepper label="Tempo para escrever" value={config.seconds} min={30} max={180} step={15} suffix="s" disabled={!editable} onChange={(seconds) => onChange({ ...config, seconds })} />
       <Stepper label="Tempo de votação" value={config.votingSeconds} min={20} max={120} step={10} suffix="s" disabled={!editable} onChange={(votingSeconds) => onChange({ ...config, votingSeconds })} />
-      <Toggle
-        label="Validar palavras com IA"
-        hint={aiAvailable ? 'A IA dá um palpite; a turma decide no voto.' : 'IA não configurada neste app.'}
-        checked={config.useAI && aiAvailable}
-        disabled={!editable || !aiAvailable}
-        onChange={(useAI) => onChange({ ...config, useAI })}
-      />
+      {aiAvailable && (
+        <Toggle
+          label="Dica na votação"
+          hint="Mostra se cada palavra parece valer. Quem decide é a turma."
+          checked={config.useAI}
+          disabled={!editable}
+          onChange={(useAI) => onChange({ ...config, useAI })}
+        />
+      )}
       <div>
         <p className="mb-2 font-semibold">Temas <span className="text-sm font-medium text-soft">({themes.length} de 10, toque para trocar)</span></p>
         <div className="flex flex-wrap gap-2">
