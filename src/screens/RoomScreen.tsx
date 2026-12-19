@@ -34,6 +34,14 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
   // Foi removido da sala (ou a sala acabou)
   const kicked = !state.loading && room && !state.players.some((p) => p.id === session.uid) && state.players.length > 0
 
+  if (leaving) {
+    return (
+      <FullScreenMessage title="Saindo da sala…">
+        <Spinner />
+      </FullScreenMessage>
+    )
+  }
+
   if (state.loading) {
     return (
       <FullScreenMessage title="Entrando na sala…">
