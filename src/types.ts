@@ -32,6 +32,7 @@ export interface StopPayload {
   letter: string
   themes: string[]
   stoppedBy?: string
+  rouletteUntil?: number // horário (servidor) em que a roleta da letra termina
 }
 
 /** Datas já convertidas para milissegundos (horário do servidor). */

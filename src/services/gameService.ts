@@ -48,6 +48,7 @@ import type {
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export const HOST_TIMEOUT_MS = 30_000
 export const HEARTBEAT_MS = 12_000
+export const ROULETTE_MS = 3200
 
 function randomCode(): string {
   let c = ''
@@ -80,6 +81,38 @@ export function roundKey(room: Pick<Room, 'game' | 'currentRound'>, round = room
 }
 
 export class GameError extends Error {}
+
+// ---------------------------------------------------------------------
+// Link de convite: ...?sala=ABCDE abre o jogo já com o código preenchido
+// ---------------------------------------------------------------------
+const PUBLIC_URL = (import.meta.env.VITE_PUBLIC_URL as string | undefined) || 'https://luizvictor-lv.github.io/pcd-games/'
+
+export function inviteLink(code: string): string {
+  return `${PUBLIC_URL.replace(/\/?$/, '/')}?sala=${code}`
+}
+
+/** Código vindo do link (?sala=ABCDE), se houver. */
+export function codeFromUrl(): string | null {
+  try {
+    const c = new URLSearchParams(window.location.search).get('sala')
+    const v = c?.toUpperCase().replace(/[^A-Z0-9]/g, '') ?? ''
+    return v.length === 5 ? v : null
+  } catch {
+    return null
+  }
+}
+
+/** Tira o ?sala= da barra de endereço depois de usar. */
+export function clearCodeFromUrl() {
+  try {
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('sala')) return
+    url.searchParams.delete('sala')
+    window.history.replaceState(null, '', url.toString())
+  } catch {
+    /* ignora */
+  }
+}
 
 // ---------------------------------------------------------------------
 // Relógio do servidor (para os cronômetros baterem em todos os celulares)
@@ -474,12 +507,17 @@ export async function revealQuiz(room: Room) {
 async function startStopRound(room: Room, round: number) {
   const config = room.config as StopConfig
   const letter = config.letters?.[round - 1] ?? STOP_LETTERS[Math.floor(Math.random() * STOP_LETTERS.length)]
-  const payload: StopPayload = { kind: 'stop', letter, themes: config.themes }
+  // A roleta gira por alguns segundos antes de liberar a escrita; o tempo da rodada conta depois dela
+  const rouletteUntil = serverNow() + ROULETTE_MS
+  const payload: StopPayload = { kind: 'stop', letter, themes: config.themes, rouletteUntil }
+  const durationMs = config.seconds * 1000
   await updateDoc(roomRef(room.code), {
     status: 'playing',
     currentRound: round,
     currentPayload: payload,
-    ...timing(config.seconds),
+    startedAt: serverTimestamp(),
+    endsAt: Timestamp.fromMillis(rouletteUntil + durationMs),
+    durationMs,
     updatedAt: serverTimestamp(),
   })
 }

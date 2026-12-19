@@ -7,15 +7,16 @@ import {
   defaultQuizConfig,
   defaultStopConfig,
   friendlyError,
+  clearCodeFromUrl,
   joinRoom,
   lastNickname,
 } from '../services/gameService'
 import type { GameType, Session } from '../types'
 
-export function Home({ onEnter }: { onEnter: (s: Session) => void }) {
+export function Home({ onEnter, initialCode }: { onEnter: (s: Session) => void; initialCode?: string | null }) {
   const [nickname, setNickname] = useState(lastNickname())
-  const [code, setCode] = useState('')
-  const [mode, setMode] = useState<'create' | 'join'>('create')
+  const [code, setCode] = useState(initialCode ?? '')
+  const [mode, setMode] = useState<'create' | 'join'>(initialCode ? 'join' : 'create')
   const [busy, setBusy] = useState<GameType | 'join' | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -36,7 +37,9 @@ export function Home({ onEnter }: { onEnter: (s: Session) => void }) {
     setError(null)
     setBusy('join')
     try {
-      onEnter(await joinRoom(code, nickname))
+      const s = await joinRoom(code, nickname)
+      clearCodeFromUrl()
+      onEnter(s)
     } catch (e) {
       setError(friendlyError(e))
     } finally {
@@ -68,6 +71,12 @@ export function Home({ onEnter }: { onEnter: (s: Session) => void }) {
             className="field"
           />
         </div>
+
+        {initialCode && mode === 'join' && (
+          <p className="rounded-xl bg-sun px-3 py-2 font-semibold">
+            Você foi convidado para a sala <strong>{initialCode}</strong>. Escreva seu apelido e toque em Entrar.
+          </p>
+        )}
 
         <div className="grid grid-cols-2 gap-1 rounded-xl border-[2.5px] border-ink bg-paper-2 p-1" role="tablist">
           {(['create', 'join'] as const).map((m) => (

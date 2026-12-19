@@ -3,7 +3,7 @@ import { Button, Card, ErrorBanner, Stepper, Toggle } from '../components/ui'
 import { ALL_THEMES } from '../data/stopData'
 import { QUIZ_QUESTIONS } from '../data/quizQuestions'
 import { aiAvailable } from '../services/aiService'
-import { friendlyError, startGame, updateConfig } from '../services/gameService'
+import { friendlyError, inviteLink, startGame, updateConfig } from '../services/gameService'
 import type { QuizConfig, StopConfig } from '../types'
 import type { RoomState } from '../hooks/useRoomState'
 
@@ -11,7 +11,7 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
   const room = state.room!
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'code' | 'link' | null>(null)
 
   async function save(config: QuizConfig | StopConfig) {
     try {
@@ -36,8 +36,30 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(room.code)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
+      setCopied('code')
+      setTimeout(() => setCopied(null), 1500)
+    } catch {
+      /* sem área de transferência */
+    }
+  }
+
+  const link = inviteLink(room.code)
+  const gameName = room.gameType === 'quiz' ? 'Quiz Bíblico' : 'Stop'
+  const inviteText = `Bora jogar ${gameName} no PCD Games! Entra na minha sala: ${link}`
+
+  async function share() {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'PCD Games', text: inviteText })
+        return
+      }
+    } catch {
+      return // cancelou o compartilhamento
+    }
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied('link')
+      setTimeout(() => setCopied(null), 1800)
     } catch {
       /* sem área de transferência */
     }
@@ -46,7 +68,7 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col items-center gap-3 pt-2 text-center">
-        <p className="font-semibold text-paper/85">Passe este código para a galera entrar</p>
+        <p className="font-semibold text-paper/85">Mande o link ou o código para a galera entrar</p>
         <button onClick={copy} className="flex gap-1.5 active:scale-95" aria-label={`Copiar código ${room.code}`}>
           {room.code.split('').map((ch, i) => (
             <span key={i} className={`tile h-14 w-12 text-3xl ${i % 2 ? 'rotate-2' : '-rotate-2'}`}>
@@ -54,7 +76,22 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
             </span>
           ))}
         </button>
-        <p className="text-sm font-semibold text-paper/75">{copied ? 'Código copiado ✓' : 'Toque no código para copiar'}</p>
+        <p className="text-sm font-semibold text-paper/75">
+          {copied === 'code' ? 'Código copiado ✓' : copied === 'link' ? 'Link copiado ✓' : 'Toque no código para copiar'}
+        </p>
+        <div className="grid w-full grid-cols-2 gap-2">
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(inviteText)}`}
+            target="_blank"
+            rel="noreferrer"
+            className="btn !min-h-12 bg-mint text-base"
+          >
+            Chamar no WhatsApp
+          </a>
+          <button onClick={share} className="btn btn-paper !min-h-12 text-base">
+            Compartilhar link
+          </button>
+        </div>
       </section>
 
       <Card>

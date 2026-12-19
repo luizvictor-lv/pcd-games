@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Card, ErrorBanner, Spinner, TimerBar } from '../components/ui'
 import { Scoreboard } from '../components/Scoreboard'
+import { LetterRoulette, StopAlert } from '../components/LetterRoulette'
 import { useNow } from '../hooks/useNow'
 import { normalize } from '../data/stopData'
 import { tap } from '../lib/haptics'
@@ -82,6 +83,18 @@ function StopPlay({ state, uid }: { state: RoomState; uid: string }) {
   const L = normalize(payload.letter)
   const filled = payload.themes.every((t) => normalize(answers[t] ?? '').length > 0)
   const isStopping = room.status === 'stopping'
+  const spinning = !!payload.rouletteUntil && now < payload.rouletteUntil
+
+  // Alerta de STOP (uma vez por rodada; não aparece para quem recarregou depois)
+  const [alertBy, setAlertBy] = useState<string | null>(null)
+  const alerted = useRef(isStopping)
+  useEffect(() => {
+    if (isStopping && !alerted.current) {
+      alerted.current = true
+      setAlertBy(payload.stoppedBy ?? 'Alguém')
+    }
+  }, [isStopping, payload.stoppedBy])
+  const closeAlert = useCallback(() => setAlertBy(null), [])
 
   async function stop() {
     if (!filled || stopping) return
@@ -99,26 +112,32 @@ function StopPlay({ state, uid }: { state: RoomState; uid: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-4">
-        <span className="tile h-24 w-24 shrink-0 -rotate-3 text-6xl" aria-label={`Letra ${payload.letter}`}>
-          {payload.letter}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold text-paper/85">
-            Rodada {room.currentRound} de {room.config.rounds}
-          </p>
-          <p className="text-xl leading-tight font-extrabold">Palavras com {payload.letter}</p>
-          <div className="mt-2">{!isStopping && <TimerBar endsAt={room.endsAt} durationMs={room.durationMs} now={now} />}</div>
+    <div className="flex flex-col gap-3">
+      {payload.rouletteUntil && <LetterRoulette letter={payload.letter} until={payload.rouletteUntil} now={now} />}
+      {alertBy && <StopAlert by={alertBy} isMe={alertBy === state.me?.nickname} onDone={closeAlert} />}
+
+      {/* Cabeçalho fixo: letra + tempo sempre à vista enquanto rola a tela */}
+      <div className="sticky top-0 z-30 -mx-5 px-5 pt-2 pb-3" style={{ background: 'var(--color-board)' }}>
+        <div className="flex items-center gap-3">
+          <span className="tile h-16 w-16 shrink-0 -rotate-3 text-4xl" aria-label={`Letra ${payload.letter}`}>
+            {payload.letter}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-paper/85">
+              Rodada {room.currentRound} de {room.config.rounds}, letra {payload.letter}
+            </p>
+            <div className="mt-1.5">
+              {isStopping ? (
+                <p className="rounded-xl border-[2.5px] border-ink bg-coral px-3 py-1.5 font-extrabold">
+                  STOP de {payload.stoppedBy ?? 'alguém'}
+                </p>
+              ) : (
+                <TimerBar endsAt={room.endsAt} durationMs={room.durationMs} now={now} />
+              )}
+            </div>
+          </div>
         </div>
       </div>
-
-      {isStopping && (
-        <div className="card animate-pop !bg-coral p-4 text-center !text-paper">
-          <p className="text-4xl font-extrabold">STOP!</p>
-          <p className="font-semibold">{payload.stoppedBy ?? 'Alguém'} parou a rodada. Enviando as respostas…</p>
-        </div>
-      )}
 
       <div className="card flex flex-col gap-3 p-4">
         {payload.themes.map((theme) => {
@@ -130,7 +149,7 @@ function StopPlay({ state, uid }: { state: RoomState; uid: string }) {
               <span className="mb-1 block font-bold">{theme}</span>
               <input
                 value={v}
-                disabled={isStopping}
+                disabled={isStopping || spinning}
                 maxLength={40}
                 autoCapitalize="words"
                 autoCorrect="off"
