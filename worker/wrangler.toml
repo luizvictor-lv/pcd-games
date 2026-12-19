@@ -1,0 +1,11 @@
+name = "gemini-helper"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+# ID do seu projeto Firebase (o mesmo de VITE_FIREBASE_PROJECT_ID)
+FIREBASE_PROJECT_ID = "pcd-games-fa2f6"
+# Opcional: modelos em ordem de preferência, separados por vírgula
+GEMINI_MODEL = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash-lite"
+
+# A chave NÃO fica aqui. Rode:  npx wrangler secret put GEMINI_API_KEY

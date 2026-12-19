@@ -1,0 +1,61 @@
+export interface QuizQuestion {
+  id: string
+  question: string
+  options: string[] // a primeira é sempre a correta; o app embaralha
+  reference?: string
+}
+
+export const QUIZ_QUESTIONS: QuizQuestion[] = [
+  { id: 'q01', question: 'Quem construiu a arca para escapar do dilúvio?', options: ['Noé', 'Abraão', 'Moisés', 'Davi'], reference: 'Gênesis 6' },
+  { id: 'q02', question: 'Quantos livros tem a Bíblia protestante?', options: ['66', '73', '72', '39'] },
+  { id: 'q03', question: 'Qual é o primeiro livro da Bíblia?', options: ['Gênesis', 'Êxodo', 'Mateus', 'Salmos'] },
+  { id: 'q04', question: 'Quem foi lançado na cova dos leões?', options: ['Daniel', 'Jonas', 'Elias', 'Sansão'], reference: 'Daniel 6' },
+  { id: 'q05', question: 'Qual gigante filisteu foi derrotado por Davi?', options: ['Golias', 'Faraó', 'Nabucodonosor', 'Herodes'], reference: '1 Samuel 17' },
+  { id: 'q06', question: 'Em qual cidade Jesus nasceu?', options: ['Belém', 'Nazaré', 'Jerusalém', 'Cafarnaum'], reference: 'Mateus 2:1' },
+  { id: 'q07', question: 'Quantos apóstolos Jesus escolheu?', options: ['12', '7', '10', '70'], reference: 'Marcos 3:14' },
+  { id: 'q08', question: 'Qual discípulo traiu Jesus?', options: ['Judas Iscariotes', 'Tomé', 'Pedro', 'Mateus'] },
+  { id: 'q09', question: 'Qual discípulo negou Jesus três vezes?', options: ['Pedro', 'João', 'André', 'Tiago'], reference: 'Lucas 22' },
+  { id: 'q10', question: 'Qual foi o primeiro milagre de Jesus, nas bodas de Caná?', options: ['Transformar água em vinho', 'Multiplicar pães', 'Andar sobre as águas', 'Curar um cego'], reference: 'João 2' },
+  { id: 'q11', question: 'Qual profeta foi engolido por um grande peixe?', options: ['Jonas', 'Jeremias', 'Isaías', 'Ezequiel'], reference: 'Jonas 1' },
+  { id: 'q12', question: 'Por quantos dias e noites choveu no dilúvio?', options: ['40', '7', '12', '100'], reference: 'Gênesis 7:12' },
+  { id: 'q13', question: 'Quem liderou o povo de Israel na saída do Egito?', options: ['Moisés', 'Josué', 'Arão', 'Gideão'] },
+  { id: 'q14', question: 'Quem foi o primeiro homem criado por Deus?', options: ['Adão', 'Abel', 'Sete', 'Enoque'] },
+  { id: 'q15', question: 'Quem matou o próprio irmão Abel?', options: ['Caim', 'Esaú', 'Sete', 'Lameque'], reference: 'Gênesis 4' },
+  { id: 'q16', question: 'Quem era o pai de Isaque?', options: ['Abraão', 'Jacó', 'Ló', 'Noé'] },
+  { id: 'q17', question: 'Quem vendeu o direito de primogenitura por um prato de comida?', options: ['Esaú', 'Jacó', 'Rúben', 'Ismael'], reference: 'Gênesis 25' },
+  { id: 'q18', question: 'Qual juiz de Israel tinha sua força ligada aos cabelos?', options: ['Sansão', 'Gideão', 'Samuel', 'Baraque'], reference: 'Juízes 16' },
+  { id: 'q19', question: 'Qual rei ficou famoso por pedir sabedoria a Deus?', options: ['Salomão', 'Saul', 'Davi', 'Ezequias'], reference: '1 Reis 3' },
+  { id: 'q20', question: 'Qual é o último livro da Bíblia?', options: ['Apocalipse', 'Judas', 'Malaquias', 'Atos'] },
+  { id: 'q21', question: 'Quem batizou Jesus?', options: ['João Batista', 'Pedro', 'João, o apóstolo', 'Paulo'], reference: 'Mateus 3' },
+  { id: 'q22', question: 'Em qual rio Jesus foi batizado?', options: ['Jordão', 'Nilo', 'Eufrates', 'Tigre'] },
+  { id: 'q23', question: 'Quem sucedeu Moisés na liderança de Israel?', options: ['Josué', 'Calebe', 'Arão', 'Samuel'], reference: 'Josué 1' },
+  { id: 'q24', question: 'De qual cidade as muralhas caíram depois de o povo marchar ao redor?', options: ['Jericó', 'Nínive', 'Babilônia', 'Sodoma'], reference: 'Josué 6' },
+  { id: 'q25', question: 'Qual era o nome de Paulo antes da conversão?', options: ['Saulo', 'Simão', 'Silas', 'Barnabé'] },
+  { id: 'q26', question: 'Paulo se converteu a caminho de qual cidade?', options: ['Damasco', 'Roma', 'Antioquia', 'Corinto'], reference: 'Atos 9' },
+  { id: 'q27', question: 'Quantos livros tem o Novo Testamento?', options: ['27', '39', '24', '30'] },
+  { id: 'q28', question: 'Qual livro da Bíblia tem mais capítulos?', options: ['Salmos', 'Isaías', 'Gênesis', 'Provérbios'] },
+  { id: 'q29', question: 'Qual profeta subiu ao céu num redemoinho, com um carro de fogo?', options: ['Elias', 'Eliseu', 'Enoque', 'Isaías'], reference: '2 Reis 2' },
+  { id: 'q30', question: 'Qual rainha arriscou a vida para salvar o povo judeu?', options: ['Ester', 'Jezabel', 'Rainha de Sabá', 'Vasti'] },
+  { id: 'q31', question: 'Quem era a sogra de Rute?', options: ['Noemi', 'Orfa', 'Raquel', 'Ana'], reference: 'Rute 1' },
+  { id: 'q32', question: 'Qual cobrador de impostos subiu numa árvore para ver Jesus?', options: ['Zaqueu', 'Mateus', 'Nicodemos', 'Bartimeu'], reference: 'Lucas 19' },
+  { id: 'q33', question: 'Quem Jesus ressuscitou em Betânia depois de quatro dias?', options: ['Lázaro', 'Jairo', 'Eutico', 'Estêvão'], reference: 'João 11' },
+  { id: 'q34', question: 'Na multiplicação para cinco mil pessoas, quantos pães e peixes havia?', options: ['5 pães e 2 peixes', '7 pães e 3 peixes', '2 pães e 5 peixes', '12 pães e 2 peixes'], reference: 'Mateus 14' },
+  { id: 'q35', question: 'Quem é considerado o primeiro mártir cristão?', options: ['Estêvão', 'Tiago', 'Pedro', 'Filipe'], reference: 'Atos 7' },
+  { id: 'q36', question: 'Qual profeta ungiu Davi como rei?', options: ['Samuel', 'Natã', 'Elias', 'Gade'], reference: '1 Samuel 16' },
+  { id: 'q37', question: 'Quem foi o primeiro rei de Israel?', options: ['Saul', 'Davi', 'Salomão', 'Roboão'] },
+  { id: 'q38', question: 'Quantos filhos teve Jacó, que deram origem às tribos de Israel?', options: ['12', '10', '7', '14'] },
+  { id: 'q39', question: 'Em qual monte Moisés recebeu os Dez Mandamentos?', options: ['Sinai', 'Carmelo', 'Sião', 'Monte das Oliveiras'], reference: 'Êxodo 19-20' },
+  { id: 'q40', question: 'Quem escreveu a maior parte das cartas do Novo Testamento?', options: ['Paulo', 'Pedro', 'João', 'Tiago'] },
+  { id: 'q41', question: 'Qual cidade foi destruída junto com Gomorra?', options: ['Sodoma', 'Jericó', 'Nínive', 'Tiro'], reference: 'Gênesis 19' },
+  { id: 'q42', question: 'No que se transformou a mulher de Ló ao olhar para trás?', options: ['Estátua de sal', 'Pedra', 'Pó', 'Coluna de fogo'], reference: 'Gênesis 19:26' },
+  { id: 'q43', question: 'Por quantos anos Israel peregrinou no deserto?', options: ['40', '12', '70', '7'] },
+  { id: 'q44', question: 'Qual evangelista era médico?', options: ['Lucas', 'Marcos', 'Mateus', 'João'], reference: 'Colossenses 4:14' },
+  { id: 'q45', question: 'Em qual ilha João recebeu as visões do Apocalipse?', options: ['Patmos', 'Creta', 'Chipre', 'Malta'], reference: 'Apocalipse 1:9' },
+  { id: 'q46', question: 'Quem interpretou os sonhos do faraó sobre as vacas gordas e magras?', options: ['José', 'Daniel', 'Moisés', 'Jacó'], reference: 'Gênesis 41' },
+  { id: 'q47', question: 'Qual era o nome da esposa de Abraão?', options: ['Sara', 'Rebeca', 'Lia', 'Raquel'] },
+  { id: 'q48', question: 'De qual árvore Adão e Eva foram proibidos de comer?', options: ['Do conhecimento do bem e do mal', 'Da vida', 'Da figueira', 'Da oliveira'], reference: 'Gênesis 2:17' },
+  { id: 'q49', question: 'Quantos dias Deus levou para criar o mundo, descansando no sétimo?', options: ['6', '7', '5', '3'], reference: 'Gênesis 1-2' },
+  { id: 'q50', question: 'Qual discípulo duvidou da ressurreição até ver as marcas de Jesus?', options: ['Tomé', 'Filipe', 'Natanael', 'Judas Tadeu'], reference: 'João 20' },
+]
+
+export const QUESTIONS_BY_ID = new Map(QUIZ_QUESTIONS.map((q) => [q.id, q]))
