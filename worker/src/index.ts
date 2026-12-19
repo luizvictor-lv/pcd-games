@@ -5,17 +5,64 @@
 // Em erro ou limite (429) responde 200 { ok:false, fallback:true } para o app
 // seguir com a lógica local sem travar a partida.
 
-import { createRemoteJWKSet, jwtVerify } from 'jose'
-
 interface Env {
   GEMINI_API_KEY: string
   FIREBASE_PROJECT_ID: string
   GEMINI_MODEL?: string
 }
 
-const JWKS = createRemoteJWKSet(
-  new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'),
-)
+// ---------------------------------------------------------------------
+// Verificação do ID token do Firebase (RS256) só com WebCrypto
+// ---------------------------------------------------------------------
+const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
+let jwksCache: { keys: (JsonWebKey & { kid: string })[]; until: number } | null = null
+
+async function getKeys() {
+  if (jwksCache && Date.now() < jwksCache.until) return jwksCache.keys
+  const res = await fetch(JWKS_URL)
+  const data = (await res.json()) as { keys: (JsonWebKey & { kid: string })[] }
+  jwksCache = { keys: data.keys, until: Date.now() + 60 * 60 * 1000 }
+  return data.keys
+}
+
+function b64urlToBytes(s: string): Uint8Array {
+  const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)
+  const bin = atob(b64)
+  const out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+  return out
+}
+
+async function verifyFirebaseToken(req: Request, env: Env): Promise<string | null> {
+  const auth = req.headers.get('Authorization') ?? ''
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
+  const parts = token.split('.')
+  if (parts.length !== 3) return null
+  try {
+    const header = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[0])))
+    const payload = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[1])))
+    if (header.alg !== 'RS256') return null
+    const now = Math.floor(Date.now() / 1000)
+    if (payload.aud !== env.FIREBASE_PROJECT_ID) return null
+    if (payload.iss !== `https://securetoken.google.com/${env.FIREBASE_PROJECT_ID}`) return null
+    if (typeof payload.exp !== 'number' || payload.exp < now) return null
+    if (typeof payload.iat !== 'number' || payload.iat > now + 300) return null
+    if (typeof payload.sub !== 'string' || !payload.sub) return null
+
+    const jwk = (await getKeys()).find((k) => k.kid === header.kid)
+    if (!jwk) return null
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify'])
+    const ok = await crypto.subtle.verify(
+      'RSASSA-PKCS1-v1_5',
+      key,
+      b64urlToBytes(parts[2]),
+      new TextEncoder().encode(`${parts[0]}.${parts[1]}`),
+    )
+    return ok ? payload.sub : null
+  } catch {
+    return null
+  }
+}
 
 const CORS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -30,21 +77,6 @@ class RateLimited extends Error {}
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
-}
-
-async function verifyFirebaseToken(req: Request, env: Env): Promise<string | null> {
-  const auth = req.headers.get('Authorization') ?? ''
-  const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
-  if (!token) return null
-  try {
-    const { payload } = await jwtVerify(token, JWKS, {
-      issuer: `https://securetoken.google.com/${env.FIREBASE_PROJECT_ID}`,
-      audience: env.FIREBASE_PROJECT_ID,
-    })
-    return typeof payload.sub === 'string' ? payload.sub : null
-  } catch {
-    return null
-  }
 }
 
 function modelList(env: Env): string[] {

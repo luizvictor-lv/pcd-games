@@ -245,7 +245,7 @@ export async function resumeSession(s: Session): Promise<boolean> {
     const [r, p] = await Promise.all([getDoc(roomRef(s.code)), getDoc(doc(playersCol(s.code), s.uid))])
     return r.exists() && p.exists()
   } catch {
-    return false
+    return true // sem conexão: continua na sala e tenta de novo depois
   }
 }
 

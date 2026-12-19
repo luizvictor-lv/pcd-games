@@ -19,7 +19,7 @@ const STOP_GRACE_MS = 3000 // tempo para todos enviarem as respostas após o STO
  * revela respostas, abre e encerra votações.
  */
 export function useHostEngine(state: RoomState) {
-  const { room, isHost, players, quizAnswers, stopAnswers, stopVotes } = state
+  const { room, isHost, players, quizAnswers, stopAnswers, stopVotes, roundReady } = state
   const locks = useRef(new Set<string>())
   const seenAt = useRef(new Map<string, number>())
 
@@ -42,7 +42,7 @@ export function useHostEngine(state: RoomState) {
       const active = players.filter((p) => now - p.lastSeen < HOST_TIMEOUT_MS)
 
       if (room.gameType === 'quiz' && room.status === 'playing') {
-        const allAnswered = active.length > 0 && active.every((p) => quizAnswers.some((a) => a.playerId === p.id))
+        const allAnswered = roundReady && active.length > 0 && active.every((p) => quizAnswers.some((a) => a.playerId === p.id))
         if (timeUp || allAnswered) run(`reveal:${gr}`, () => revealQuiz(room))
       }
 
@@ -59,6 +59,7 @@ export function useHostEngine(state: RoomState) {
           const payload = room.currentPayload as StopPayload
           const L = normalize(payload.letter)
           const allVoted =
+            roundReady &&
             active.length > 1 &&
             active.every((voter) => {
               const mine = stopVotes.find((v) => v.voterId === voter.id)?.votes ?? {}
@@ -79,5 +80,5 @@ export function useHostEngine(state: RoomState) {
     tick()
     const id = setInterval(tick, 500)
     return () => clearInterval(id)
-  }, [isHost, room, players, quizAnswers, stopAnswers, stopVotes])
+  }, [isHost, room, players, quizAnswers, stopAnswers, stopVotes, roundReady])
 }

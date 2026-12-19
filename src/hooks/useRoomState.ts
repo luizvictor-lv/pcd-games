@@ -13,6 +13,14 @@ import {
 } from '../services/gameService'
 import type { Player, QuizAnswer, Room, RoundDoc, Session, StopAnswerDoc, StopVoteDoc } from '../types'
 
+interface Tagged<T> {
+  gr: string
+  data: T
+}
+const NONE: never[] = []
+const NO_ROUND: RoundDoc = {}
+const EMPTY = { gr: '', data: NONE }
+
 export interface RoomState {
   loading: boolean
   room: Room | null
@@ -24,6 +32,8 @@ export interface RoomState {
   stopAnswers: StopAnswerDoc[]
   stopVotes: StopVoteDoc[]
   roundDoc: RoundDoc
+  /** true quando os dados da rodada atual já chegaram do servidor */
+  roundReady: boolean
   error: string | null
   online: boolean
 }
@@ -32,10 +42,12 @@ export function useRoomState(session: Session): RoomState {
   const [room, setRoom] = useState<Room | null>(null)
   const [roomLoaded, setRoomLoaded] = useState(false)
   const [players, setPlayers] = useState<Player[]>([])
-  const [quizAnswers, setQuizAnswers] = useState<QuizAnswer[]>([])
-  const [stopAnswers, setStopAnswers] = useState<StopAnswerDoc[]>([])
-  const [stopVotes, setStopVotes] = useState<StopVoteDoc[]>([])
-  const [roundDoc, setRoundDoc] = useState<RoundDoc>({})
+  // Cada lista guarda de qual rodada ela é. Assim, quando a rodada muda,
+  // nada da rodada anterior "vaza" para a nova (nem por um instante).
+  const [quizAnswersT, setQuizAnswers] = useState<Tagged<QuizAnswer[]>>(EMPTY)
+  const [stopAnswersT, setStopAnswers] = useState<Tagged<StopAnswerDoc[]>>(EMPTY)
+  const [stopVotesT, setStopVotes] = useState<Tagged<StopVoteDoc[]>>(EMPTY)
+  const [roundDocT, setRoundDoc] = useState<Tagged<RoundDoc>>({ gr: '', data: {} })
   const [error, setError] = useState<string | null>(null)
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine)
 
@@ -62,18 +74,14 @@ export function useRoomState(session: Session): RoomState {
   const gr = room ? roundKey(room) : null
   const gameType = room?.gameType
   useEffect(() => {
-    setQuizAnswers([])
-    setStopAnswers([])
-    setStopVotes([])
-    setRoundDoc({})
     if (!gr || !gameType || gr.endsWith(':0')) return
     const subs =
       gameType === 'quiz'
-        ? [watchQuizAnswers(session.code, gr, setQuizAnswers)]
+        ? [watchQuizAnswers(session.code, gr, (data) => setQuizAnswers({ gr, data }))]
         : [
-            watchStopAnswers(session.code, gr, setStopAnswers),
-            watchStopVotes(session.code, gr, setStopVotes),
-            watchRoundDoc(session.code, gr, setRoundDoc),
+            watchStopAnswers(session.code, gr, (data) => setStopAnswers({ gr, data })),
+            watchStopVotes(session.code, gr, (data) => setStopVotes({ gr, data })),
+            watchRoundDoc(session.code, gr, (data) => setRoundDoc({ gr, data })),
           ]
     return () => subs.forEach((u) => u())
   }, [session.code, gr, gameType])
@@ -113,6 +121,11 @@ export function useRoomState(session: Session): RoomState {
   }, [])
 
   const me = players.find((p) => p.id === session.uid) ?? null
+  const cur = gr ?? '-'
+  const quizAnswers = quizAnswersT.gr === cur ? quizAnswersT.data : NONE
+  const stopAnswers = stopAnswersT.gr === cur ? stopAnswersT.data : NONE
+  const stopVotes = stopVotesT.gr === cur ? stopVotesT.data : NONE
+  const roundDoc = roundDocT.gr === cur ? roundDocT.data : NO_ROUND
   return {
     loading: !roomLoaded,
     room,
@@ -124,6 +137,7 @@ export function useRoomState(session: Session): RoomState {
     stopAnswers,
     stopVotes,
     roundDoc,
+    roundReady: gameType === 'quiz' ? quizAnswersT.gr === cur : stopAnswersT.gr === cur,
     error,
     online,
   }

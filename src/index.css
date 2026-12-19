@@ -15,7 +15,7 @@
   --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
 }
 
-html { background: var(--color-board); }
+html { background: var(--color-board); overscroll-behavior-y: none; }
 html, body, #root { min-height: 100%; }
 
 body {

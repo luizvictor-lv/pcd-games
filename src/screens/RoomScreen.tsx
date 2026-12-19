@@ -31,6 +31,18 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
     }
   }, [])
 
+  // Recarregar no meio da rodada pede confirmação (nada se perde, mas evita susto)
+  const inRound = !!room && ['playing', 'stopping', 'voting'].includes(room.status)
+  useEffect(() => {
+    if (!inRound) return
+    const h = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', h)
+    return () => window.removeEventListener('beforeunload', h)
+  }, [inRound])
+
   // Foi removido da sala (ou a sala acabou)
   const kicked = !state.loading && room && !state.players.some((p) => p.id === session.uid) && state.players.length > 0
 
@@ -87,7 +99,11 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
         {r.status === 'lobby' && <Lobby state={state} uid={session.uid} />}
         {r.status === 'finished' && <FinalScreen state={state} uid={session.uid} onLeave={leave} />}
         {r.status !== 'lobby' && r.status !== 'finished' &&
-          (r.gameType === 'quiz' ? <QuizScreen state={state} uid={session.uid} /> : <StopScreen state={state} uid={session.uid} />)}
+          (r.gameType === 'quiz' ? (
+            <QuizScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
+          ) : (
+            <StopScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
+          ))}
       </main>
 
       {confirmLeave && (

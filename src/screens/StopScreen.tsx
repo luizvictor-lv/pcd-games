@@ -30,7 +30,7 @@ function StopPlay({ state, uid }: { state: RoomState; uid: string }) {
   const room = state.room!
   const payload = room.currentPayload as StopPayload
   const gr = roundKey(room)
-  const storageKey = `rodada.stop.${room.code}.${gr}`
+  const storageKey = `pcd.stop.${room.code}.${gr}`
   const now = useNow()
   const [error, setError] = useState<string | null>(null)
   const [stopping, setStopping] = useState(false)
@@ -205,7 +205,14 @@ function StopVoting({ state, uid }: { state: RoomState; uid: string }) {
   const ai = state.roundDoc.ai ?? {}
 
   const serverVotes = state.stopVotes.find((v) => v.voterId === uid)?.votes
-  const [votes, setVotes] = useState<Record<string, StopResult>>({})
+  const votesKey = `pcd.votes.${room.code}.${gr}`
+  const [votes, setVotes] = useState<Record<string, StopResult>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(votesKey) ?? '{}')
+    } catch {
+      return {}
+    }
+  })
   const hydrated = useRef<string | null>(null)
   useEffect(() => {
     if (serverVotes && hydrated.current !== gr) {
@@ -214,8 +221,13 @@ function StopVoting({ state, uid }: { state: RoomState; uid: string }) {
     }
   }, [serverVotes, gr])
 
-  const dirty = useRef(false)
+  const dirty = useRef(Object.keys(votes).length > 0)
   useEffect(() => {
+    try {
+      localStorage.setItem(votesKey, JSON.stringify(votes))
+    } catch {
+      /* ignora */
+    }
     if (!dirty.current) return
     const t = setTimeout(() => saveVotes(room, uid, votes).catch(() => {}), 400)
     return () => clearTimeout(t)

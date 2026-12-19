@@ -1,6 +1,11 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app'
 import { getAuth, signInAnonymously, type Auth, type User } from 'firebase/auth'
-import { getFirestore, type Firestore } from 'firebase/firestore'
+import {
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
+} from 'firebase/firestore'
 
 const env = import.meta.env
 const config = {
@@ -21,7 +26,11 @@ let db: Firestore | null = null
 if (firebaseConfigured) {
   app = initializeApp(config)
   auth = getAuth(app)
-  db = getFirestore(app)
+  try {
+    db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) })
+  } catch {
+    db = initializeFirestore(app, {})
+  }
 }
 
 export function getDb(): Firestore {
