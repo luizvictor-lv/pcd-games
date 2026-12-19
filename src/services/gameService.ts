@@ -453,7 +453,8 @@ export async function revealQuiz(room: Room) {
   const total = Math.max(1, room.durationMs)
   const batch = writeBatch(db)
   answers.forEach((a) => {
-    const v = a.data()
+    // 'estimate': a resposta do próprio anfitrião pode ainda estar pendente
+    const v = a.data({ serverTimestamps: 'estimate' })
     const isCorrect = correct !== undefined && v.selectedOption === correct
     const elapsed = (ms(v.answeredAt) ?? start + total) - start
     const inTime = elapsed <= total + 1500 // tolerância para atraso de rede
