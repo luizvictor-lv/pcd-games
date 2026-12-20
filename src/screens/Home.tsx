@@ -18,7 +18,7 @@ import type { GameType, Session } from '../types'
 const GAMES: { type: GameType; emoji: string; color: string; title: string; text: string }[] = [
   { type: 'quiz', emoji: '📖', color: 'bg-sky', title: 'Quiz Bíblico', text: 'Múltipla escolha. Quem acerta mais rápido leva mais pontos.' },
   { type: 'stop', emoji: '✋', color: 'bg-coral', title: 'Stop', text: 'Sorteia a letra, todo mundo escreve e a turma vota.' },
-  { type: 'tecla', emoji: '⚡', color: 'bg-coral', title: 'Stop Relâmpago', text: 'Um tema por rodada. Na sua vez, diga uma palavra com uma letra livre em 10s. Quem travar sai.' },
+  { type: 'tecla', emoji: '⚡', color: 'bg-coral', title: 'Stop Relâmpago', text: 'Um tema por rodada. Na sua vez, escolha uma letra livre e diga uma palavra em 10s. Quem travar sai.' },
   { type: 'impostor', emoji: '🤫', color: 'bg-ink', title: 'Impostor', text: 'Todos sabem a palavra, menos um. Dê dicas e descubra quem é.' },
   { type: 'quemsou', emoji: '❓', color: 'bg-sun', title: 'Quem sou eu?', text: 'Descubra o personagem bíblico fazendo perguntas de sim ou não.' },
   { type: 'verdade', emoji: '⚖️', color: 'bg-mint', title: 'Verdade ou Mentira', text: 'Isso está na Bíblia ou não? Decida rápido.' },

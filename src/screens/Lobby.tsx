@@ -286,7 +286,7 @@ function TeclaSettings({
     <Card className="flex flex-col gap-4">
       <h3 className="text-lg font-extrabold">Regras do Stop Relâmpago</h3>
       <p className="text-sm text-soft">
-        Cada rodada tem um tema. Na sua vez, fale ou digite uma palavra do tema e toque na letra dela. Cada letra só pode ser usada uma vez. Se o tempo acabar, você sai da rodada. Quem ficar por último ganha +200; cada palavra aceita vale +10.
+        Cada rodada tem um tema. Na sua vez, toque numa letra livre e depois fale ou digite uma palavra do tema com ela. Cada letra só pode ser usada uma vez. Se o tempo acabar, você sai da rodada. Quem ficar por último ganha +200; cada palavra aceita vale +10.
       </p>
       <Stepper label="Rodadas (temas)" value={config.rounds} min={1} max={15} disabled={!editable} onChange={(rounds) => onChange({ ...config, rounds })} />
       <Stepper label="Tempo de cada vez" value={config.seconds} min={5} max={30} step={1} suffix="s" disabled={!editable} onChange={(seconds) => onChange({ ...config, seconds })} />
