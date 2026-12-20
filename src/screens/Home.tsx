@@ -64,7 +64,7 @@ export function Home({ onEnter, initialCode }: { onEnter: (s: Session) => void; 
     <div className="safe-top safe-bottom mx-auto flex min-h-svh w-full max-w-md flex-col gap-6 px-5">
       <header className="flex flex-col items-center gap-4 pt-8 text-center">
         <Logo />
-        <p className="max-w-64 text-lg font-medium text-paper/85">Quiz bíblico e Stop para jogar com a galera, cada um no seu celular.</p>
+        <p className="max-w-64 text-lg font-medium text-paper/85">Jogos bíblicos e de festa para jogar com a galera, cada um no seu celular.</p>
       </header>
 
       {!firebaseConfigured && <ErrorBanner message="Firebase não configurado. Preencha o arquivo .env e gere o app de novo." />}
