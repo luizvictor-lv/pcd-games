@@ -55,3 +55,27 @@ export async function validateStopWord(theme: string, letter: string, word: stri
   if (!r) return { ...local, source: 'local' }
   return { valid: r.valid, reason: r.reason, source: 'ai' }
 }
+
+export interface GeneratedQuestion {
+  question: string
+  options: string[] // a primeira é a correta
+  reference?: string
+}
+
+/** Pede perguntas inéditas. Nunca lança erro: sem IA, devolve lista vazia. */
+export async function generateQuiz(level: string, count: number, avoid: string[]): Promise<GeneratedQuestion[]> {
+  const r = await callHelper<{ questions: GeneratedQuestion[] }>(
+    { action: 'generate_quiz', level, count, avoid: avoid.slice(0, 60) },
+    40_000,
+  )
+  const list = Array.isArray(r?.questions) ? r!.questions : []
+  return list.filter(
+    (q) =>
+      q &&
+      typeof q.question === 'string' &&
+      q.question.length > 8 &&
+      Array.isArray(q.options) &&
+      q.options.length === 4 &&
+      new Set(q.options.map((o) => String(o).trim().toLowerCase())).size === 4,
+  )
+}

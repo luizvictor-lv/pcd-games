@@ -22,7 +22,7 @@ import {
 import { ensureUser, getDb } from '../lib/firebase'
 import { QUESTIONS_BY_ID, QUIZ_QUESTIONS } from '../data/quizQuestions'
 import { normalize, STOP_LETTERS } from '../data/stopData'
-import { reformulateQuiz, validateStopWord } from './aiService'
+import { generateQuiz, reformulateQuiz, validateStopWord, type GeneratedQuestion } from './aiService'
 import { scoreStopRound } from './scoring'
 export { scoreStopRound }
 import type {
@@ -439,15 +439,86 @@ export async function updateConfig(code: string, config: QuizConfig | StopConfig
 }
 
 /** Começa uma nova partida a partir do lobby. */
+// Perguntas já vistas neste aparelho (para não repetir entre salas diferentes)
+const SEEN_KEY = 'pcd.quiz.seen'
+function seenOnDevice(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]')
+  } catch {
+    return []
+  }
+}
+function rememberSeen(ids: string[]) {
+  try {
+    const all = [...seenOnDevice().filter((id) => !ids.includes(id)), ...ids].slice(-400)
+    localStorage.setItem(SEEN_KEY, JSON.stringify(all))
+  } catch {
+    /* ignora */
+  }
+}
+
+// Perguntas criadas pela IA nesta sala (guardadas em secrets/bank, só o anfitrião lê)
+type BankQuestion = GeneratedQuestion & { id: string; level: string }
+const bankCache = new Map<string, Record<string, BankQuestion>>()
+
+async function loadBank(code: string): Promise<Record<string, BankQuestion>> {
+  const cached = bankCache.get(code)
+  if (cached) return cached
+  try {
+    const s = await getDoc(doc(getDb(), 'rooms', code, 'secrets', 'bank'))
+    const bank = (s.data()?.questions ?? {}) as Record<string, BankQuestion>
+    bankCache.set(code, bank)
+    return bank
+  } catch {
+    return {}
+  }
+}
+
+/** Monta o baralho do quiz: perguntas novas da IA + perguntas do jogo que ainda não saíram. */
+async function buildQuizDeck(room: Room, c: QuizConfig): Promise<{ deck: string[]; used: string[]; rounds: number }> {
+  const level = c.level ?? 'misto'
+  const pool = QUIZ_QUESTIONS.filter((q) => level === 'misto' || q.level === level)
+  const used = new Set([...(c.used ?? []), ...seenOnDevice()])
+
+  // 1) Perguntas inéditas da IA (até metade+ da partida); se falhar, segue só com as locais
+  let fresh: BankQuestion[] = []
+  if (c.useAI) {
+    const want = Math.min(15, Math.max(5, Math.ceil(c.rounds * 0.6)))
+    const bank = await loadBank(room.code)
+    const avoid = [...Object.values(bank).map((q) => q.question), ...pool.filter((q) => used.has(q.id)).map((q) => q.question)]
+    const gen = await generateQuiz(level, want, avoid)
+    const stamp = Date.now().toString(36)
+    fresh = gen.map((q, i) => ({ ...q, id: `ai-${stamp}-${i}`, level }))
+    if (fresh.length) {
+      const merged = { ...bank, ...Object.fromEntries(fresh.map((q) => [q.id, q])) }
+      bankCache.set(room.code, merged)
+      await setDoc(doc(getDb(), 'rooms', room.code, 'secrets', 'bank'), { questions: merged }).catch(() => {})
+    }
+  }
+
+  // 2) Completa com as do jogo que ainda não saíram; se acabarem, recomeça o ciclo
+  const unseen = shuffle(pool.filter((q) => !used.has(q.id)).map((q) => q.id))
+  const seenAgain = shuffle(pool.filter((q) => used.has(q.id)).map((q) => q.id))
+  const localNeeded = Math.max(0, c.rounds - fresh.length)
+  const local = [...unseen, ...seenAgain].slice(0, localNeeded)
+  const deck = shuffle([...fresh.map((q) => q.id), ...local])
+  const rounds = Math.min(c.rounds, deck.length)
+
+  // Se o ciclo acabou, zera a lista de usadas da sala
+  const cycleDone = unseen.length < localNeeded
+  const roomUsed = cycleDone ? local : [...(c.used ?? []), ...local]
+  rememberSeen(local)
+  return { deck: deck.slice(0, rounds), used: roomUsed.slice(-300), rounds }
+}
+
+/** Começa uma nova partida a partir do lobby. */
 export async function startGame(room: Room) {
   const game = room.game + 1
   let config: QuizConfig | StopConfig
   if (room.gameType === 'quiz') {
     const c = room.config as QuizConfig
-    const level = c.level ?? 'misto'
-    const pool = QUIZ_QUESTIONS.filter((q) => level === 'misto' || q.level === level)
-    const rounds = Math.min(c.rounds, pool.length)
-    config = { ...c, rounds, deck: shuffle(pool.map((q) => q.id)).slice(0, rounds) }
+    const { deck, used, rounds } = await buildQuizDeck(room, c)
+    config = { ...c, rounds, deck, used }
   } else {
     const c = room.config as StopConfig
     const rounds = Math.min(c.rounds, STOP_LETTERS.length)
@@ -481,7 +552,10 @@ function timing(seconds: number) {
 async function startQuizRound(room: Room, round: number) {
   const config = room.config as QuizConfig
   const qid = config.deck?.[round - 1]
-  const q = (qid && QUESTIONS_BY_ID.get(qid)) || QUIZ_QUESTIONS[Math.floor(Math.random() * QUIZ_QUESTIONS.length)]
+  const fromAI = !!qid && qid.startsWith('ai-')
+  const aiQ = fromAI ? (await loadBank(room.code))[qid!] : undefined
+  const q: { question: string; options: string[]; reference?: string; id?: string } =
+    aiQ ?? (qid ? QUESTIONS_BY_ID.get(qid) : undefined) ?? QUIZ_QUESTIONS[Math.floor(Math.random() * QUIZ_QUESTIONS.length)]
 
   const order = shuffle(q.options.map((_, i) => i))
   const options = order.map((i) => q.options[i])
@@ -489,7 +563,7 @@ async function startQuizRound(room: Room, round: number) {
 
   let question = q.question
   let reformulated = false
-  if (config.useAI) {
+  if (config.useAI && !aiQ) {
     const r = await reformulateQuiz(q.question, options, correct)
     if (r) {
       question = r
@@ -497,7 +571,7 @@ async function startQuizRound(room: Room, round: number) {
     }
   }
 
-  const payload: QuizPayload = { kind: 'quiz', questionId: q.id, question, options, reformulated, reference: q.reference ?? '' }
+  const payload: QuizPayload = { kind: 'quiz', questionId: q.id ?? qid ?? '', question, options, reformulated, reference: q.reference ?? '' }
   const gr = `${room.game}:${round}`
   const batch = writeBatch(getDb())
   batch.set(doc(getDb(), 'rooms', room.code, 'secrets', gr), { correct })

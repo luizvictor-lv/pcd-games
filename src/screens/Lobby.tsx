@@ -128,7 +128,7 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
       {state.isHost ? (
         <div className="flex flex-col gap-2">
           <Button onClick={start} loading={busy} className="text-lg">
-            Começar partida
+            {busy && room.gameType === 'quiz' ? 'Preparando as perguntas…' : 'Começar partida'}
           </Button>
           {state.players.length < 2 && (
             <p className="text-center text-sm font-medium text-paper/80">Dá para começar sozinho e testar, mas a graça é com 2 ou mais.</p>

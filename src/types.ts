@@ -8,6 +8,7 @@ export interface QuizConfig {
   seconds: number
   useAI: boolean
   level?: QuizLevel
+  used?: string[] // perguntas que já saíram nesta sala (para não repetir)
   deck?: string[] // ids das perguntas embaralhadas (definido ao iniciar)
 }
 

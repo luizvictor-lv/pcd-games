@@ -9,6 +9,8 @@ interface Env {
   GEMINI_API_KEY: string
   FIREBASE_PROJECT_ID: string
   GEMINI_MODEL?: string
+  ANTHROPIC_API_KEY?: string // opcional: se existir, gera perguntas com o Claude
+  CLAUDE_MODEL?: string
 }
 
 // ---------------------------------------------------------------------
@@ -84,12 +86,17 @@ function modelList(env: Env): string[] {
   return [...new Set([...custom, ...FALLBACK_MODELS])]
 }
 
-async function askGemini(env: Env, prompt: string, schema: Record<string, unknown>): Promise<Record<string, unknown>> {
+async function askGemini(
+  env: Env,
+  prompt: string,
+  schema: Record<string, unknown>,
+  maxTokens = 400,
+): Promise<Record<string, unknown>> {
   if (!env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY ausente')
   let lastErr: unknown = null
   for (const model of modelList(env)) {
     const ctrl = new AbortController()
-    const timer = setTimeout(() => ctrl.abort(), 8000)
+    const timer = setTimeout(() => ctrl.abort(), maxTokens > 1000 ? 30000 : 8000)
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
@@ -99,7 +106,7 @@ async function askGemini(env: Env, prompt: string, schema: Record<string, unknow
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
           generationConfig: {
             temperature: 0.4,
-            maxOutputTokens: 400,
+            maxOutputTokens: maxTokens,
             responseMimeType: 'application/json',
             responseSchema: schema,
           },
@@ -122,6 +129,132 @@ async function askGemini(env: Env, prompt: string, schema: Record<string, unknow
     }
   }
   throw lastErr ?? new Error('nenhum modelo disponível')
+}
+
+// ---------------------------------------------------------------------
+// Claude (Anthropic) — usado para gerar perguntas quando houver chave
+// ---------------------------------------------------------------------
+async function askClaude(env: Env, system: string, prompt: string, maxTokens = 4000): Promise<string> {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 30000)
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': env.ANTHROPIC_API_KEY ?? '',
+        'anthropic-version': '2023-06-01',
+      },
+      body: JSON.stringify({
+        model: env.CLAUDE_MODEL || 'claude-haiku-5-5',
+        max_tokens: maxTokens,
+        temperature: 0.7,
+        system,
+        messages: [{ role: 'user', content: prompt }],
+      }),
+    })
+    if (res.status === 429) throw new RateLimited()
+    if (!res.ok) throw new Error(`claude HTTP ${res.status}`)
+    const data = (await res.json()) as { content?: { type: string; text?: string }[] }
+    return (data.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('')
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function extractJson(text: string): unknown {
+  const start = text.indexOf('{')
+  const end = text.lastIndexOf('}')
+  if (start < 0 || end <= start) throw new Error('sem JSON')
+  return JSON.parse(text.slice(start, end + 1))
+}
+
+const LEVEL_TEXT: Record<string, string> = {
+  facil: 'FÁCIL: histórias e personagens muito conhecidos, que crianças da escola bíblica sabem.',
+  medio: 'MÉDIO: fatos conhecidos por quem lê a Bíblia com frequência.',
+  dificil: 'DIFÍCIL: detalhes menos lembrados (números, nomes secundários, lugares), mas ainda claros no texto.',
+  impossivel:
+    'IMPOSSÍVEL: detalhes muito específicos (idades, números exatos, parentes, reis pouco lembrados, ordem dos livros), sempre com resposta inequívoca no texto bíblico.',
+  misto: 'MISTURADO: varie entre fácil, médio, difícil e muito difícil.',
+}
+
+interface GenQ {
+  question: string
+  options: string[]
+  reference?: string
+}
+
+function cleanQuestions(raw: unknown, count: number): GenQ[] {
+  const list = (raw as { questions?: unknown[] })?.questions ?? []
+  const out: GenQ[] = []
+  for (const item of list) {
+    const q = item as { question?: unknown; correct?: unknown; wrong?: unknown; reference?: unknown }
+    const question = String(q.question ?? '').trim()
+    const correct = String(q.correct ?? '').trim()
+    const wrong = Array.isArray(q.wrong) ? q.wrong.map((w) => String(w).trim()).filter(Boolean) : []
+    if (question.length < 10 || question.length > 220 || !correct || wrong.length < 3) continue
+    const options = [correct, ...wrong.slice(0, 3)].map((o) => o.slice(0, 80))
+    if (new Set(options.map((o) => o.toLowerCase())).size !== 4) continue
+    out.push({ question, options, reference: String(q.reference ?? '').slice(0, 40) })
+    if (out.length >= count) break
+  }
+  return out
+}
+
+async function generateQuiz(env: Env, body: Record<string, unknown>) {
+  const level = String(body.level ?? 'misto')
+  const count = Math.max(1, Math.min(15, Number(body.count) || 10))
+  const avoid = Array.isArray(body.avoid) ? body.avoid.map((a) => String(a).slice(0, 140)).slice(0, 60) : []
+
+  const system = `Você cria perguntas de quiz bíblico em português do Brasil para um jogo entre amigos da igreja.
+Regras obrigatórias:
+- Use apenas fatos que estão claramente no texto bíblico (tradições protestantes, ARA/NVI). Nada de tradição, lenda ou opinião.
+- Cada pergunta tem UMA resposta correta inequívoca e 3 alternativas erradas plausíveis do mesmo tipo (ex.: todas nomes de reis, todas números).
+- Inclua a referência bíblica exata (ex.: "1 Reis 18:38").
+- Evite fatos que mudam de tradução para tradução e perguntas com "não" ou pegadinhas.
+- Perguntas curtas (até 160 caracteres), sem citar as alternativas no enunciado.
+- Antes de responder, confira cada pergunta: se tiver qualquer dúvida sobre a resposta, descarte-a.
+Responda só com JSON no formato {"questions":[{"question":"...","correct":"...","wrong":["...","...","..."],"reference":"..."}]}`
+
+  const prompt = `Crie ${count} perguntas diferentes entre si.
+Nível: ${LEVEL_TEXT[level] ?? LEVEL_TEXT.misto}
+Varie bem os livros (Antigo e Novo Testamento) e os assuntos.
+${avoid.length ? `Não repita estes assuntos/perguntas já usados:\n- ${avoid.join('\n- ')}` : ''}`
+
+  let questions: GenQ[] = []
+  if (env.ANTHROPIC_API_KEY) {
+    try {
+      questions = cleanQuestions(extractJson(await askClaude(env, system, prompt)), count)
+    } catch (e) {
+      if (e instanceof RateLimited) console.log('claude rate_limited')
+      else console.log('claude erro', String(e))
+    }
+  }
+  if (!questions.length && env.GEMINI_API_KEY) {
+    const out = await askGemini(env, `${system}\n\n${prompt}`, {
+      type: 'OBJECT',
+      properties: {
+        questions: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              question: { type: 'STRING' },
+              correct: { type: 'STRING' },
+              wrong: { type: 'ARRAY', items: { type: 'STRING' } },
+              reference: { type: 'STRING' },
+            },
+            required: ['question', 'correct', 'wrong', 'reference'],
+          },
+        },
+      },
+      required: ['questions'],
+    }, 4000)
+    questions = cleanQuestions(out, count)
+  }
+  if (!questions.length) throw new Error('nenhuma pergunta gerada')
+  return json({ ok: true, questions })
 }
 
 async function reformulateQuiz(env: Env, body: Record<string, unknown>) {
@@ -188,6 +321,7 @@ export default {
     try {
       if (body.action === 'reformulate_quiz') return await reformulateQuiz(env, body)
       if (body.action === 'validate_stop') return await validateStop(env, body)
+      if (body.action === 'generate_quiz') return await generateQuiz(env, body)
       return json({ ok: false, error: 'ação desconhecida' }, 400)
     } catch (e) {
       const limited = e instanceof RateLimited
