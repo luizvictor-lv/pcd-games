@@ -7,6 +7,9 @@ import {
   quemSouSecret,
   guessMatches,
   startNextRound,
+  teclaApplyPlay,
+  teclaTimeout,
+  teclaVeto,
   HOST_TIMEOUT_MS,
   hostTimeUp,
   openVoting,
@@ -14,7 +17,7 @@ import {
   roundKey,
   serverNow,
 } from '../services/gameService'
-import type { QuemSouPayload, StopPayload } from '../types'
+import type { QuemSouPayload, StopPayload, TeclaPayload } from '../types'
 import { isQuizLike } from '../types'
 import { READY_TIMEOUT_MS } from '../components/ReadyBar'
 import type { RoomState } from './useRoomState'
@@ -89,6 +92,24 @@ export function useHostEngine(state: RoomState) {
             if (right) await quemSouFinalize(room, true)
             else if (guesses.length >= 3) await quemSouFinalize(room, false)
           })
+        }
+      }
+
+      if (room.gameType === 'tecla' && room.status === 'playing' && roundReady) {
+        const p = room.currentPayload as TeclaPayload
+        const mine = moves.find((m) => m.playerId === p.current)
+        const play = (mine?.data.plays as Record<string, { letter?: string; word?: string }> | undefined)?.[String(p.turn)]
+        if (play) run(`tecla-play:${gr}:${p.turn}`, () => teclaApplyPlay(room, play))
+        else if (room.endsAt != null && now > room.endsAt + 1200) run(`tecla-out:${gr}:${p.turn}`, () => teclaTimeout(room))
+
+        // Contestação da última palavra: mais da metade dos outros jogadores precisa marcar "Não vale"
+        const last = [...p.plays].reverse().find((x) => !x.vetoed)
+        if (last) {
+          const judges = active.filter((x) => x.id !== last.playerId)
+          const votes = moves.filter(
+            (m) => m.playerId !== last.playerId && (m.data.vetoes as Record<string, boolean> | undefined)?.[String(last.turn)] === true,
+          ).length
+          if (judges.length && votes > judges.length / 2) run(`tecla-veto:${gr}:${last.turn}`, () => teclaVeto(room, last.turn))
         }
       }
 

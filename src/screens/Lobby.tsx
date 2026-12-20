@@ -4,7 +4,7 @@ import { ALL_THEMES } from '../data/stopData'
 import { QUIZ_QUESTIONS } from '../data/quizQuestions'
 import { aiAvailable } from '../services/aiService'
 import { friendlyError, inviteLink, startGame, updateConfig } from '../services/gameService'
-import type { ImpostorConfig, QuemSouConfig, QuizConfig, QuizLevel, Room, StopConfig } from '../types'
+import type { ImpostorConfig, QuemSouConfig, TeclaConfig, QuizConfig, QuizLevel, Room, StopConfig } from '../types'
 import { isQuizLike } from '../types'
 import { GAME_TITLES } from '../data/gameTitles'
 import { IMPOSTOR_WORDS } from '../data/partyData'
@@ -127,6 +127,8 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
         <QuickSettings type={room.gameType} config={room.config as QuizConfig} editable={state.isHost} onChange={save} />
       ) : room.gameType === 'impostor' ? (
         <ImpostorSettings config={room.config as ImpostorConfig} editable={state.isHost} onChange={save} />
+      ) : room.gameType === 'tecla' ? (
+        <TeclaSettings config={room.config as TeclaConfig} editable={state.isHost} onChange={save} />
       ) : room.gameType === 'quemsou' ? (
         <QuemSouSettings config={room.config as QuemSouConfig} editable={state.isHost} onChange={save} />
       ) : (
@@ -142,8 +144,8 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
           </Button>
           {room.gameType === 'impostor' && state.players.length < 3 ? (
             <p className="text-center text-sm font-medium text-paper/80">O Impostor precisa de pelo menos 3 pessoas (melhor com 4 ou mais).</p>
-          ) : room.gameType === 'quemsou' && state.players.length < 2 ? (
-            <p className="text-center text-sm font-medium text-paper/80">O Quem sou eu? precisa de pelo menos 2 pessoas.</p>
+          ) : (room.gameType === 'quemsou' || room.gameType === 'tecla') && state.players.length < 2 ? (
+            <p className="text-center text-sm font-medium text-paper/80">Esse jogo precisa de pelo menos 2 pessoas (dá para testar sozinho).</p>
           ) : state.players.length < 2 && (
             <p className="text-center text-sm font-medium text-paper/80">Dá para começar sozinho e testar, mas a graça é com 2 ou mais.</p>
           )}
@@ -257,6 +259,43 @@ function ImpostorSettings({
           {all.map((c) => (
             <button key={c} onClick={() => toggle(c)} disabled={!editable} className={`chip transition ${config.categories.includes(c) ? 'bg-ink text-paper' : 'border-dashed bg-paper text-soft'}`}>
               {c}
+            </button>
+          ))}
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+function TeclaSettings({
+  config,
+  editable,
+  onChange,
+}: {
+  config: TeclaConfig
+  editable: boolean
+  onChange: (c: TeclaConfig) => void
+}) {
+  function toggle(t: string) {
+    if (!editable) return
+    const has = config.themes.includes(t)
+    if (has && config.themes.length <= 1) return
+    onChange({ ...config, themes: has ? config.themes.filter((x) => x !== t) : [...config.themes, t] })
+  }
+  return (
+    <Card className="flex flex-col gap-4">
+      <h3 className="text-lg font-extrabold">Regras do Stop Relâmpago</h3>
+      <p className="text-sm text-soft">
+        Cada rodada tem um tema. Na sua vez, fale ou digite uma palavra do tema e toque na letra dela. Cada letra só pode ser usada uma vez. Se o tempo acabar, você sai da rodada. Quem ficar por último ganha +200; cada palavra aceita vale +10.
+      </p>
+      <Stepper label="Rodadas (temas)" value={config.rounds} min={1} max={15} disabled={!editable} onChange={(rounds) => onChange({ ...config, rounds })} />
+      <Stepper label="Tempo de cada vez" value={config.seconds} min={5} max={30} step={1} suffix="s" disabled={!editable} onChange={(seconds) => onChange({ ...config, seconds })} />
+      <div>
+        <p className="mb-2 font-semibold">Temas sorteados</p>
+        <div className="flex flex-wrap gap-2">
+          {ALL_THEMES.filter((t) => t !== 'Minha sogra é…').map((t) => (
+            <button key={t} onClick={() => toggle(t)} disabled={!editable} className={`chip transition ${config.themes.includes(t) ? 'bg-ink text-paper' : 'border-dashed bg-paper text-soft'}`}>
+              {t}
             </button>
           ))}
         </div>

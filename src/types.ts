@@ -1,4 +1,4 @@
-export type GameType = 'quiz' | 'stop' | 'verdade' | 'versiculo' | 'impostor' | 'quemsou'
+export type GameType = 'quiz' | 'stop' | 'verdade' | 'versiculo' | 'impostor' | 'quemsou' | 'tecla'
 
 /** Jogos que usam o motor do quiz (pergunta + alternativas). */
 export const QUIZ_LIKE: GameType[] = ['quiz', 'verdade', 'versiculo']
@@ -35,6 +35,37 @@ export interface ImpostorConfig {
 export interface QuemSouConfig {
   rounds: number
   seconds: number
+}
+
+/** Stop Relâmpago: um tema por rodada, cada um na sua vez escolhe uma letra livre. */
+export interface TeclaConfig {
+  rounds: number
+  seconds: number // tempo de cada vez
+  themes: string[]
+  sequence?: string[] // temas sorteados para a partida
+}
+
+export interface TeclaPlay {
+  turn: number
+  playerId: string
+  letter: string
+  word: string
+  vetoed?: boolean
+}
+
+export interface TeclaPayload {
+  kind: 'tecla'
+  theme: string
+  order: string[] // ordem das vezes
+  alive: string[] // quem ainda está na rodada
+  out: string[] // eliminados, na ordem em que saíram
+  turn: number // número da vez atual (0, 1, 2…)
+  current: string // de quem é a vez
+  used: string[] // letras já usadas
+  plays: TeclaPlay[]
+  // revelação
+  winners?: string[]
+  reason?: 'last' | 'letters'
 }
 
 export interface QuizPayload {
@@ -102,11 +133,11 @@ export interface MoveDoc {
 export interface Room {
   code: string
   gameType: GameType
-  config: QuizConfig | StopConfig | ImpostorConfig | QuemSouConfig
+  config: QuizConfig | StopConfig | ImpostorConfig | QuemSouConfig | TeclaConfig
   status: RoomStatus
   game: number // nº da partida na sala (muda a cada "jogar de novo")
   currentRound: number
-  currentPayload: QuizPayload | StopPayload | ImpostorPayload | QuemSouPayload | null
+  currentPayload: QuizPayload | StopPayload | ImpostorPayload | QuemSouPayload | TeclaPayload | null
   startedAt: number | null
   endsAt: number | null
   durationMs: number

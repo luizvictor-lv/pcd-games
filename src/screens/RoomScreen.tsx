@@ -11,6 +11,7 @@ import { StopScreen } from './StopScreen'
 import { FinalScreen } from './FinalScreen'
 import { ImpostorScreen } from './ImpostorScreen'
 import { QuemSouScreen } from './QuemSouScreen'
+import { TeclaScreen } from './TeclaScreen'
 import { GAME_TITLES } from '../data/gameTitles'
 import { isQuizLike } from '../types'
 import type { Session } from '../types'
@@ -131,6 +132,8 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
             <QuizScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
           ) : r.gameType === 'impostor' ? (
             <ImpostorScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
+          ) : r.gameType === 'tecla' ? (
+            <TeclaScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
           ) : r.gameType === 'quemsou' ? (
             <QuemSouScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
           ) : (

@@ -21,7 +21,7 @@ import {
 } from 'firebase/firestore'
 import { ensureUser, getDb } from '../lib/firebase'
 import { QUESTIONS_BY_ID, QUIZ_QUESTIONS } from '../data/quizQuestions'
-import { normalize, STOP_LETTERS } from '../data/stopData'
+import { DEFAULT_THEMES, normalize, STOP_LETTERS } from '../data/stopData'
 import { TF_STATEMENTS } from '../data/verdadeData'
 import { VERSES } from '../data/versiculoData'
 import { CHARACTERS, CHARACTERS_BY_ID, IMPOSTOR_WORDS } from '../data/partyData'
@@ -48,6 +48,9 @@ import type {
   StopAnswerDoc,
   StopConfig,
   StopPayload,
+  TeclaConfig,
+  TeclaPayload,
+  TeclaPlay,
   StopResult,
   StopVoteDoc,
 } from '../types'
@@ -246,8 +249,13 @@ export function defaultImpostorConfig(): ImpostorConfig {
 export function defaultQuemSouConfig(): QuemSouConfig {
   return { rounds: 6, seconds: 120 }
 }
+export function defaultTeclaConfig(): TeclaConfig {
+  return { rounds: 5, seconds: 10, themes: [...DEFAULT_THEMES] }
+}
 export function defaultConfigFor(type: GameType, stopThemes: string[]) {
   switch (type) {
+    case 'tecla':
+      return defaultTeclaConfig()
     case 'quiz':
       return defaultQuizConfig()
     case 'verdade':
@@ -693,6 +701,12 @@ export async function startGame(room: Room) {
     const c = room.config as StopConfig
     const rounds = Math.min(c.rounds, STOP_LETTERS.length)
     config = { ...c, rounds, letters: shuffle(STOP_LETTERS).slice(0, rounds) }
+  } else if (room.gameType === 'tecla') {
+    const c = room.config as TeclaConfig
+    const pool = c.themes.length ? c.themes : [...DEFAULT_THEMES]
+    const sequence: string[] = []
+    while (sequence.length < c.rounds) sequence.push(...shuffle(pool))
+    config = { ...c, sequence: sequence.slice(0, c.rounds) }
   } else {
     config = room.config
   }
@@ -711,6 +725,7 @@ export async function startNextRound(room: Room) {
   if (isQuizLike(room.gameType)) await startQuizRound(room, round)
   else if (room.gameType === 'impostor') await startImpostorRound(room, round)
   else if (room.gameType === 'quemsou') await startQuemSouRound(room, round)
+  else if (room.gameType === 'tecla') await startTeclaRound(room, round)
   else await startStopRound(room, round)
 }
 
@@ -1270,4 +1285,154 @@ export function friendlyError(e: unknown): string {
   const msg = (e as Error)?.message ?? ''
   if (msg.includes('não configurado')) return 'Firebase não configurado: preencha o arquivo .env.'
   return 'Algo deu errado. Tente de novo.'
+}
+
+
+// ─── Stop Relâmpago ──────────────────────────────────────────────────────────
+/** Letras do Stop Relâmpago (as difíceis ficam de fora). */
+export const TECLA_LETTERS = STOP_LETTERS
+export const TECLA_PLAY_POINTS = 10
+export const TECLA_WIN_POINTS = 200
+export const TECLA_SURVIVE_POINTS = 100
+
+async function startTeclaRound(room: Room, round: number) {
+  const config = room.config as TeclaConfig
+  const players = activeNow(await currentPlayers(room.code))
+  const ids = players.map((p) => p.id)
+  // Quem começa muda a cada rodada
+  const shift = ids.length ? (round - 1) % ids.length : 0
+  const order = [...ids.slice(shift), ...ids.slice(0, shift)]
+  const theme = config.sequence?.[round - 1] ?? config.themes[(round - 1) % Math.max(1, config.themes.length)] ?? 'Nome'
+  const payload: TeclaPayload = {
+    kind: 'tecla',
+    theme,
+    order,
+    alive: [...order],
+    out: [],
+    turn: 0,
+    current: order[0] ?? '',
+    used: [],
+    plays: [],
+  }
+  await updateDoc(roomRef(room.code), {
+    status: 'playing',
+    currentRound: round,
+    currentPayload: payload,
+    ...teclaTiming(config.seconds, true),
+    updatedAt: serverTimestamp(),
+  })
+}
+
+/** A primeira vez da rodada ganha uns segundos a mais para todos verem o tema. */
+function teclaTiming(seconds: number, first = false) {
+  const durationMs = seconds * 1000
+  const openAt = serverNow() + (first ? QUIZ_LEAD_MS : 0)
+  return { startedAt: Timestamp.fromMillis(openAt), endsAt: Timestamp.fromMillis(openAt + durationMs), durationMs }
+}
+
+function nextInOrder(p: TeclaPayload, alive: string[], from: string): string {
+  const start = p.order.indexOf(from)
+  for (let i = 1; i <= p.order.length; i++) {
+    const id = p.order[(start + i) % p.order.length]
+    if (alive.includes(id)) return id
+  }
+  return alive[0] ?? ''
+}
+
+/** Primeira letra "de verdade" de uma palavra (sem acento). */
+export function firstLetter(word: string): string {
+  return normalize(word).replace(/[^a-z]/g, '').charAt(0).toUpperCase()
+}
+
+/** Anfitrião registra a jogada da vez e passa para o próximo. */
+export async function teclaApplyPlay(room: Room, data: { letter?: unknown; word?: unknown }) {
+  if (room.status !== 'playing') return
+  const p = room.currentPayload as TeclaPayload
+  const config = room.config as TeclaConfig
+  const letter = String(data.letter ?? '').toUpperCase()
+  const word = String(data.word ?? '').trim().slice(0, 30)
+  if (!TECLA_LETTERS.includes(letter) || p.used.includes(letter)) return
+  if (word && firstLetter(word) !== letter) return
+  const play: TeclaPlay = { turn: p.turn, playerId: p.current, letter, word }
+  const used = [...p.used, letter]
+  const plays = [...p.plays, play]
+  if (used.length >= TECLA_LETTERS.length) {
+    await teclaFinalize(room, { ...p, used, plays }, 'letters')
+    return
+  }
+  const current = nextInOrder(p, p.alive, p.current)
+  await updateDoc(roomRef(room.code), {
+    currentPayload: { ...p, used, plays, turn: p.turn + 1, current },
+    ...teclaTiming(config.seconds),
+    updatedAt: serverTimestamp(),
+  })
+}
+
+/** Tempo da vez acabou: o jogador da vez sai da rodada. */
+export async function teclaTimeout(room: Room) {
+  if (room.status !== 'playing') return
+  const p = room.currentPayload as TeclaPayload
+  const config = room.config as TeclaConfig
+  const alive = p.alive.filter((id) => id !== p.current)
+  const out = [...p.out, p.current]
+  if (alive.length <= 1 && p.order.length > 1) {
+    await teclaFinalize(room, { ...p, alive, out }, 'last')
+    return
+  }
+  if (!alive.length) {
+    await teclaFinalize(room, { ...p, alive, out }, 'last')
+    return
+  }
+  const current = nextInOrder(p, alive, p.current)
+  await updateDoc(roomRef(room.code), {
+    currentPayload: { ...p, alive, out, turn: p.turn + 1, current },
+    ...teclaTiming(config.seconds),
+    updatedAt: serverTimestamp(),
+  })
+}
+
+/** A turma não aceitou a palavra: quem jogou sai e a letra volta. */
+export async function teclaVeto(room: Room, turn: number) {
+  if (room.status !== 'playing') return
+  const p = room.currentPayload as TeclaPayload
+  const play = p.plays.find((x) => x.turn === turn)
+  if (!play || play.vetoed) return
+  const plays = p.plays.map((x) => (x.turn === turn ? { ...x, vetoed: true } : x))
+  const used = p.used.filter((l) => l !== play.letter)
+  const alive = p.alive.filter((id) => id !== play.playerId)
+  const out = p.alive.includes(play.playerId) ? [...p.out, play.playerId] : p.out
+  if (alive.length <= 1 && p.order.length > 1) {
+    await teclaFinalize(room, { ...p, alive, out, used, plays }, 'last')
+    return
+  }
+  let current = p.current
+  const extra: Record<string, unknown> = {}
+  if (current === play.playerId || !alive.includes(current)) {
+    current = nextInOrder(p, alive, play.playerId)
+    Object.assign(extra, teclaTiming((room.config as TeclaConfig).seconds))
+  }
+  await updateDoc(roomRef(room.code), {
+    currentPayload: { ...p, alive, out, used, plays, current, turn: current === p.current ? p.turn : p.turn + 1 },
+    ...extra,
+    updatedAt: serverTimestamp(),
+  })
+}
+
+async function teclaFinalize(room: Room, p: TeclaPayload, reason: 'last' | 'letters') {
+  const db = getDb()
+  const batch = writeBatch(db)
+  const gain = new Map<string, number>()
+  for (const play of p.plays) if (!play.vetoed) gain.set(play.playerId, (gain.get(play.playerId) ?? 0) + TECLA_PLAY_POINTS)
+  const winners = p.order.length > 1 || reason === 'letters' ? p.alive : []
+  const bonus = reason === 'last' ? TECLA_WIN_POINTS : TECLA_SURVIVE_POINTS
+  for (const id of winners) gain.set(id, (gain.get(id) ?? 0) + bonus)
+  const present = new Set((await currentPlayers(room.code)).map((x) => x.id))
+  for (const [id, pts] of gain) if (pts && present.has(id)) batch.update(doc(playersCol(room.code), id), { score: increment(pts) })
+  batch.update(roomRef(room.code), {
+    status: 'reveal',
+    currentPayload: { ...p, winners, reason },
+    endsAt: null,
+    updatedAt: serverTimestamp(),
+  })
+  await batch.commit()
 }

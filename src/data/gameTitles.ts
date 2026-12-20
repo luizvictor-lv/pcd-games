@@ -7,4 +7,5 @@ export const GAME_TITLES: Record<GameType, string> = {
   quemsou: 'Quem sou eu?',
   verdade: 'Verdade ou Mentira',
   versiculo: 'Complete o versículo',
+  tecla: 'Stop Relâmpago',
 }

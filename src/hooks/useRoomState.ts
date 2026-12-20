@@ -84,7 +84,7 @@ export function useRoomState(session: Session): RoomState {
     if (!gr || !gameType || gr.endsWith(':0')) return
     const subs = isQuizLike(gameType)
       ? [watchQuizAnswers(session.code, gr, (data) => setQuizAnswers({ gr, data }))]
-      : gameType === 'impostor' || gameType === 'quemsou'
+      : gameType === 'impostor' || gameType === 'quemsou' || gameType === 'tecla'
         ? [watchMoves(session.code, gr, (data) => setMoves({ gr, data }))]
         : [
             watchStopAnswers(session.code, gr, (data) => setStopAnswers({ gr, data })),
@@ -158,7 +158,7 @@ export function useRoomState(session: Session): RoomState {
     roundReady:
       gameType && isQuizLike(gameType)
         ? quizAnswersT.gr === cur
-        : gameType === 'impostor' || gameType === 'quemsou'
+        : gameType === 'impostor' || gameType === 'quemsou' || gameType === 'tecla'
           ? movesT.gr === cur
           : stopAnswersT.gr === cur,
     error,
