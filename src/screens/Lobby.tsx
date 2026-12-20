@@ -156,13 +156,13 @@ function QuizSettings({
       <Stepper label="Perguntas" value={config.rounds} min={3} max={Math.min(30, QUIZ_QUESTIONS.filter((q) => (config.level ?? 'misto') === 'misto' || q.level === config.level).length)} disabled={!editable} onChange={(rounds) => onChange({ ...config, rounds })} />
       <div>
         <p className="mb-2 font-semibold">Nível</p>
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
           {LEVELS.map((l) => (
             <button
               key={l.id}
               disabled={!editable}
               onClick={() => onChange({ ...config, level: l.id })}
-              className={`chip !rounded-lg !px-2 py-2 text-center text-sm transition ${(config.level ?? 'misto') === l.id ? l.on : 'bg-paper text-soft'} ${l.id === 'misto' ? 'col-span-3' : ''}`}
+              className={`chip !rounded-lg !px-2 py-2 text-center text-sm transition ${(config.level ?? 'misto') === l.id ? l.on : 'bg-paper text-soft'} ${l.id === 'misto' ? 'col-span-2' : ''}`}
             >
               {l.label}
             </button>
