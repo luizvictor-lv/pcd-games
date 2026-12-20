@@ -72,7 +72,7 @@ export async function generateQuiz(
 ): Promise<GeneratedQuestion[]> {
   const r = await callHelper<{ questions: GeneratedQuestion[] }>(
     { action: 'generate_quiz', mode, level, count, focus, avoid: avoid.slice(0, 120) },
-    40_000,
+    55_000,
   )
   const list = Array.isArray(r?.questions) ? r!.questions : []
   return list.filter(

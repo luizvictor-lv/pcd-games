@@ -134,9 +134,9 @@ async function askGemini(
 // ---------------------------------------------------------------------
 // Claude (Anthropic) — usado para gerar perguntas quando houver chave
 // ---------------------------------------------------------------------
-async function askClaude(env: Env, system: string, prompt: string, maxTokens = 4000): Promise<string> {
+async function askClaude(env: Env, system: string, prompt: string, maxTokens = 8000): Promise<string> {
   const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), 30000)
+  const timer = setTimeout(() => ctrl.abort(), 45000)
   try {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -149,15 +149,19 @@ async function askClaude(env: Env, system: string, prompt: string, maxTokens = 4
       body: JSON.stringify({
         model: env.CLAUDE_MODEL || 'claude-haiku-5-5',
         max_tokens: maxTokens,
-        temperature: 0.7,
         system,
         messages: [{ role: 'user', content: prompt }],
       }),
     })
     if (res.status === 429) throw new RateLimited()
-    if (!res.ok) throw new Error(`claude HTTP ${res.status}`)
-    const data = (await res.json()) as { content?: { type: string; text?: string }[] }
-    return (data.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('')
+    if (!res.ok) throw new Error(`claude HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`)
+    const data = (await res.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string }
+    const text = (data.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('')
+    if (!text.includes('{')) {
+      const kinds = (data.content ?? []).map((c) => c.type).join(',')
+      throw new Error(`claude sem JSON (stop=${data.stop_reason}, blocos=${kinds}): ${text.slice(0, 160)}`)
+    }
+    return text
   } finally {
     clearTimeout(timer)
   }
@@ -242,6 +246,7 @@ ${avoid.length ? `Não repita nenhum destes fatos já usados (nem com outras pal
   if (env.ANTHROPIC_API_KEY) {
     try {
       questions = cleanStatements(extractJson(await askClaude(env, system, prompt)), count)
+      console.log('claude ok tf', questions.length)
     } catch (e) {
       console.log('claude erro', String(e))
     }
@@ -262,6 +267,7 @@ ${avoid.length ? `Não repita nenhum destes fatos já usados (nem com outras pal
       required: ['statements'],
     }, 4000)
     questions = cleanStatements(out, count)
+    console.log('gemini ok tf', questions.length)
   }
   if (!questions.length) throw new Error('nenhuma frase gerada')
   return json({ ok: true, questions })
@@ -294,6 +300,7 @@ ${avoid.length ? `Não repita nenhum destes fatos já usados (nem com outras pal
   if (env.ANTHROPIC_API_KEY) {
     try {
       questions = cleanQuestions(extractJson(await askClaude(env, system, prompt)), count)
+      console.log('claude ok quiz', questions.length)
     } catch (e) {
       if (e instanceof RateLimited) console.log('claude rate_limited')
       else console.log('claude erro', String(e))
@@ -320,6 +327,7 @@ ${avoid.length ? `Não repita nenhum destes fatos já usados (nem com outras pal
       required: ['questions'],
     }, 4000)
     questions = cleanQuestions(out, count)
+    console.log('gemini ok quiz', questions.length)
   }
   if (!questions.length) throw new Error('nenhuma pergunta gerada')
   return json({ ok: true, questions })
