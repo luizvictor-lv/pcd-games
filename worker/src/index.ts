@@ -222,7 +222,8 @@ function cleanStatements(raw: unknown, count: number): GenQ[] {
 async function generateStatements(env: Env, body: Record<string, unknown>) {
   const level = String(body.level ?? 'misto')
   const count = Math.max(1, Math.min(15, Number(body.count) || 10))
-  const avoid = Array.isArray(body.avoid) ? body.avoid.map((a) => String(a).slice(0, 140)).slice(0, 60) : []
+  const avoid = Array.isArray(body.avoid) ? body.avoid.map((a) => String(a).slice(0, 120)).slice(0, 120) : []
+  const focus = String(body.focus ?? '').slice(0, 160)
   const system = `Você cria frases para o jogo "Verdade ou Mentira" bíblico, em português do Brasil, para amigos da igreja.
 Regras obrigatórias:
 - Cada frase afirma um fato. Metade verdadeiras (está claramente na Bíblia) e metade falsas (troca de nome, número, lugar ou um mito popular que não está na Bíblia, como "a fruta proibida era uma maçã").
@@ -233,8 +234,9 @@ Regras obrigatórias:
 Responda só com JSON no formato {"statements":[{"text":"...","truth":true,"explain":"..."}]}`
   const prompt = `Crie ${count} frases diferentes entre si, misturando verdadeiras e falsas.
 Nível: ${LEVEL_TEXT[level] ?? LEVEL_TEXT.misto}
-Varie bem os livros (Antigo e Novo Testamento).
-${avoid.length ? `Não repita estes assuntos já usados:\n- ${avoid.join('\n- ')}` : ''}`
+${focus ? `Foque em: ${focus}.` : 'Varie bem os livros (Antigo e Novo Testamento).'}
+Fuja dos fatos mais óbvios e batidos; prefira detalhes variados.
+${avoid.length ? `Não repita nenhum destes fatos já usados (nem com outras palavras):\n- ${avoid.join('\n- ')}` : ''}`
 
   let questions: GenQ[] = []
   if (env.ANTHROPIC_API_KEY) {
@@ -269,7 +271,8 @@ async function generateQuiz(env: Env, body: Record<string, unknown>) {
   if (body.mode === 'tf') return generateStatements(env, body)
   const level = String(body.level ?? 'misto')
   const count = Math.max(1, Math.min(15, Number(body.count) || 10))
-  const avoid = Array.isArray(body.avoid) ? body.avoid.map((a) => String(a).slice(0, 140)).slice(0, 60) : []
+  const avoid = Array.isArray(body.avoid) ? body.avoid.map((a) => String(a).slice(0, 120)).slice(0, 120) : []
+  const focus = String(body.focus ?? '').slice(0, 160)
 
   const system = `Você cria perguntas de quiz bíblico em português do Brasil para um jogo entre amigos da igreja.
 Regras obrigatórias:
@@ -283,8 +286,9 @@ Responda só com JSON no formato {"questions":[{"question":"...","correct":"..."
 
   const prompt = `Crie ${count} perguntas diferentes entre si.
 Nível: ${LEVEL_TEXT[level] ?? LEVEL_TEXT.misto}
-Varie bem os livros (Antigo e Novo Testamento) e os assuntos.
-${avoid.length ? `Não repita estes assuntos/perguntas já usados:\n- ${avoid.join('\n- ')}` : ''}`
+${focus ? `Foque em: ${focus}.` : 'Varie bem os livros (Antigo e Novo Testamento) e os assuntos.'}
+Fuja das perguntas mais óbvias e batidas; cada pergunta sobre um fato diferente.
+${avoid.length ? `Não repita nenhum destes fatos já usados (nem com outras palavras):\n- ${avoid.join('\n- ')}` : ''}`
 
   let questions: GenQ[] = []
   if (env.ANTHROPIC_API_KEY) {

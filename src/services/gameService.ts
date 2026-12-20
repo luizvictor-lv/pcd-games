@@ -513,11 +513,64 @@ async function loadBank(code: string): Promise<Record<string, BankQuestion>> {
 }
 
 /** Itens locais de cada jogo tipo quiz (id + texto, para evitar repetição). */
-function localPool(type: GameType, level: string): { id: string; text: string }[] {
-  if (type === 'verdade') return TF_STATEMENTS.map((t) => ({ id: t.id, text: t.text }))
-  if (type === 'versiculo') return VERSES.map((v) => ({ id: v.id, text: v.start }))
-  return QUIZ_QUESTIONS.filter((q) => level === 'misto' || q.level === level).map((q) => ({ id: q.id, text: q.question }))
+function localPool(type: GameType, level: string): { id: string; text: string; full: string }[] {
+  if (type === 'verdade') return TF_STATEMENTS.map((t) => ({ id: t.id, text: t.text, full: t.text }))
+  if (type === 'versiculo') return VERSES.map((v) => ({ id: v.id, text: v.start, full: v.start }))
+  // Para comparar assunto, todas as perguntas do jogo contam (não só as do nível)
+  return QUIZ_QUESTIONS.filter((q) => level === 'misto' || q.level === level).map((q) => ({ id: q.id, text: q.question, full: `${q.question} ${q.options[0]}` }))
 }
+
+// Textos já jogados neste aparelho (perguntas da IA incluídas), para a IA não repetir assunto
+const histKey = (t: GameType) => `pcd.${t}.history`
+function textHistory(t: GameType): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(histKey(t)) ?? '[]')
+  } catch {
+    return []
+  }
+}
+function rememberTexts(t: GameType, texts: string[]) {
+  try {
+    localStorage.setItem(histKey(t), JSON.stringify([...textHistory(t), ...texts].slice(-300)))
+  } catch {
+    /* ignora */
+  }
+}
+
+const STOPWORDS = new Set('a o as os um uma de da do das dos em no na nos nas por para com que qual quais quem quanto quantos quantas como onde foi era e ao se sua seu suas seus ele ela eles elas the'.split(' '))
+function keywords(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9 ]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length > 2 && !STOPWORDS.has(w)),
+  )
+}
+/** Duas perguntas falam da mesma coisa? (palavras importantes em comum) */
+function sameSubject(a: Set<string>, b: Set<string>): boolean {
+  if (!a.size || !b.size) return false
+  let common = 0
+  for (const w of a) if (b.has(w)) common++
+  const union = a.size + b.size - common
+  return (common >= 3 && common / Math.min(a.size, b.size) >= 0.75) || common / union >= 0.5
+}
+
+// Cada pedido à IA foca em uma parte da Bíblia, para variar os assuntos
+const FOCUS = [
+  'Gênesis e Êxodo (criação, patriarcas, José, Moisés)',
+  'Levítico a Rute (deserto, conquista de Canaã, juízes)',
+  '1 e 2 Samuel, Reis e Crônicas (Saul, Davi, Salomão, reis e profetas como Elias e Eliseu)',
+  'Esdras, Neemias, Ester, Jó, Salmos, Provérbios e Eclesiastes',
+  'Profetas maiores e menores (Isaías, Jeremias, Daniel, Jonas e outros)',
+  'Evangelhos: nascimento, milagres e parábolas de Jesus',
+  'Evangelhos: discípulos, paixão, morte e ressurreição de Jesus',
+  'Atos dos Apóstolos (igreja primitiva, Pedro, Paulo e viagens)',
+  'Cartas de Paulo e cartas gerais, e Apocalipse',
+  'Mulheres da Bíblia, números e lugares pouco lembrados',
+]
 
 /** Monta o baralho: itens novos da IA + itens do jogo que ainda não saíram. */
 async function buildQuizDeck(room: Room, c: QuizConfig): Promise<{ deck: string[]; used: string[]; rounds: number }> {
@@ -526,24 +579,50 @@ async function buildQuizDeck(room: Room, c: QuizConfig): Promise<{ deck: string[
   const pool = localPool(type, level)
   const used = new Set([...(c.used ?? []), ...seenOnDevice(type)])
 
-  let fresh: BankQuestion[] = []
+  const fresh: BankQuestion[] = []
   const aiMode = type === 'quiz' ? 'quiz' : type === 'verdade' ? 'tf' : null
   if (c.useAI && aiMode) {
-    const want = Math.min(15, Math.max(5, Math.ceil(c.rounds * 0.6)))
     const bank = await loadBank(room.code)
-    const avoid = [...Object.values(bank).map((q) => q.question), ...pool.filter((q) => used.has(q.id)).map((q) => q.text)]
-    const gen = await generateQuiz(level, want, avoid, aiMode)
+    const pastTexts = [
+      ...textHistory(type),
+      ...Object.values(bank).map((q) => `${q.question} ${aiMode === 'quiz' ? q.options[0] : ''}`),
+      ...pool.filter((q) => used.has(q.id)).map((q) => q.text),
+    ]
+    // Pede um pouco a mais que o necessário, em lotes paralelos com focos diferentes
+    const want = Math.min(30, c.rounds + 4)
+    const batches = Math.min(4, Math.ceil(want / 8))
+    const per = Math.ceil(want / batches)
+    const focuses = shuffle(FOCUS).slice(0, batches)
+    const avoid = pastTexts.slice(-120).map((t) => t.slice(0, 110))
+    const results = await Promise.all(focuses.map((f) => generateQuiz(level, per, avoid, aiMode, f)))
+
+    // Descarta perguntas sobre o mesmo assunto de algo já jogado ou repetidas entre si
+    // Perguntas do jogo que ainda vão sair não contam; só o que já foi jogado e o que a IA trouxe agora
+    const seenKw = [...pastTexts, ...pool.filter((q) => used.has(q.id)).map((q) => q.full)].map(keywords)
     const stamp = Date.now().toString(36)
-    fresh = gen.map((q, i) => ({ ...q, id: `ai-${stamp}-${i}`, level }))
+    for (const q of results.flat()) {
+      const kw = keywords(q.question + ' ' + (aiMode === 'quiz' ? q.options[0] : ''))
+      if (seenKw.some((k) => sameSubject(kw, k))) continue
+      seenKw.push(kw)
+      fresh.push({ ...q, id: `ai-${stamp}-${fresh.length}`, level })
+      if (fresh.length >= c.rounds) break
+    }
     if (fresh.length) {
       const merged = { ...bank, ...Object.fromEntries(fresh.map((q) => [q.id, q])) }
       bankCache.set(room.code, merged)
       await setDoc(doc(getDb(), 'rooms', room.code, 'secrets', 'bank'), { questions: merged }).catch(() => {})
+      rememberTexts(type, fresh.map((q) => `${q.question} ${aiMode === 'quiz' ? q.options[0] : ''}`.trim()))
     }
   }
 
-  const unseen = shuffle(pool.filter((q) => !used.has(q.id)).map((q) => q.id))
-  const seenAgain = shuffle(pool.filter((q) => used.has(q.id)).map((q) => q.id))
+  // Perguntas do jogo que falam do mesmo fato que uma pergunta nova da IA ficam de fora desta vez
+  const freshKw = fresh.map((q) => keywords(`${q.question} ${aiMode === 'quiz' ? q.options[0] : ''}`))
+  const clash = (full: string) => {
+    const k = keywords(full)
+    return freshKw.some((f) => sameSubject(k, f))
+  }
+  const unseen = shuffle(pool.filter((q) => !used.has(q.id) && !clash(q.full)).map((q) => q.id))
+  const seenAgain = shuffle(pool.filter((q) => used.has(q.id) && !clash(q.full)).map((q) => q.id))
   const localNeeded = Math.max(0, c.rounds - fresh.length)
   const local = [...unseen, ...seenAgain].slice(0, localNeeded)
   const deck = shuffle([...fresh.map((q) => q.id), ...local])
@@ -552,6 +631,7 @@ async function buildQuizDeck(room: Room, c: QuizConfig): Promise<{ deck: string[
   const cycleDone = unseen.length < localNeeded
   const roomUsed = cycleDone ? local : [...(c.used ?? []), ...local]
   rememberSeen(type, local)
+  rememberTexts(type, pool.filter((q) => local.includes(q.id)).map((q) => q.full))
   return { deck: deck.slice(0, rounds), used: roomUsed.slice(-300), rounds }
 }
 
