@@ -32,6 +32,10 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
   const chosen = myAnswer?.selectedOption ?? picked
   const reveal = room.status === 'reveal'
   const timeUp = room.endsAt != null && now >= room.endsAt
+  // Alternativas ficam travadas nos primeiros segundos da pergunta
+  const opensAt = room.status === 'playing' ? room.startedAt : null
+  const waiting = opensAt != null && now < opensAt
+  const waitLeft = waiting ? Math.ceil((opensAt - now) / 1000) : 0
   useCountdownTicks(room.endsAt, now, room.status === 'playing' && chosen == null)
 
   // Som de acerto/erro quando a resposta é revelada
@@ -45,7 +49,7 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
   }, [reveal, myAnswer?.isCorrect])
 
   async function answer(i: number) {
-    if (chosen != null || reveal || timeUp || sending) return
+    if (chosen != null || reveal || timeUp || sending || waiting) return
     tap()
     setPicked(i)
     setSending(true)
@@ -79,7 +83,14 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
           {payload.variant === 'verdade' ? 'Frase' : payload.variant === 'versiculo' ? 'Versículo' : 'Pergunta'} {room.currentRound} de {room.config.rounds}
         </span>
       </div>
-      {!reveal && <TimerBar endsAt={room.endsAt} durationMs={room.durationMs} now={now} />}
+      {!reveal &&
+        (waiting ? (
+          <div className="flex h-11 items-center justify-center gap-2 font-extrabold text-paper" aria-live="polite">
+            Prepare-se… <span className="chip animate-pop bg-sun text-ink" key={waitLeft}>{waitLeft}</span>
+          </div>
+        ) : (
+          <TimerBar endsAt={room.endsAt} durationMs={room.durationMs} now={now} />
+        ))}
 
       <div className="card animate-pop p-5" key={gr}>
         {payload.variant === 'verdade' && <p className="mb-1 text-sm font-semibold text-soft">Está na Bíblia?</p>}
@@ -102,8 +113,8 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
             <button
               key={i}
               onClick={() => answer(i)}
-              disabled={chosen != null || reveal || timeUp}
-              className={`btn !justify-start !min-h-16 gap-3 text-left text-lg disabled:!opacity-100 ${bg} ${dim ? '!opacity-45' : ''}`}
+              disabled={chosen != null || reveal || timeUp || waiting}
+              className={`btn !justify-start !min-h-16 gap-3 text-left text-lg disabled:!opacity-100 ${bg} ${dim ? '!opacity-45' : ''} ${waiting ? '!opacity-50 pointer-events-none' : ''}`}
             >
               <span
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-[2.5px] border-ink font-extrabold text-ink ${payload.variant === 'verdade' ? (i === 0 ? 'bg-mint' : 'bg-coral') : BADGES[i % 4]}`}

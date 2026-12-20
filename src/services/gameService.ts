@@ -723,6 +723,14 @@ function timing(seconds: number) {
   }
 }
 
+/** Pausa antes de liberar as alternativas, para ninguém tocar sem querer na troca de tela. */
+export const QUIZ_LEAD_MS = 3000
+function quizTiming(seconds: number) {
+  const durationMs = seconds * 1000
+  const openAt = serverNow() + QUIZ_LEAD_MS
+  return { startedAt: Timestamp.fromMillis(openAt), endsAt: Timestamp.fromMillis(openAt + durationMs), durationMs }
+}
+
 const TF_BY_ID = new Map(TF_STATEMENTS.map((t) => [t.id, t]))
 const VERSES_BY_ID = new Map(VERSES.map((v) => [v.id, v]))
 
@@ -787,7 +795,7 @@ async function startQuizRound(room: Room, round: number) {
     status: 'playing',
     currentRound: round,
     currentPayload: payload,
-    ...timing(config.seconds),
+    ...quizTiming(config.seconds),
     updatedAt: serverTimestamp(),
   })
   await batch.commit()
@@ -810,7 +818,7 @@ export async function revealQuiz(room: Room) {
     // 'estimate': a resposta do próprio anfitrião pode ainda estar pendente
     const v = a.data({ serverTimestamps: 'estimate' })
     const isCorrect = correct !== undefined && v.selectedOption === correct
-    const elapsed = (ms(v.answeredAt) ?? start + total) - start
+    const elapsed = Math.max(0, (ms(v.answeredAt) ?? start + total) - start)
     const inTime = elapsed <= total + 1500 // tolerância para atraso de rede
     const points = isCorrect && inTime ? 500 + Math.round(500 * Math.max(0, 1 - elapsed / total)) : 0
     batch.update(a.ref, { isCorrect: isCorrect && inTime, points })
