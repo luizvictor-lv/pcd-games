@@ -102,7 +102,7 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
         {reveal && payload.explain && <p className="mt-2 font-medium text-soft">💡 {payload.explain}</p>}
       </div>
 
-      <div className="flex flex-col gap-3">
+      <div className={`flex flex-col gap-3 transition-opacity duration-300 ${waiting ? 'pointer-events-none opacity-40' : ''}`} aria-busy={waiting}>
         {payload.options.map((opt, i) => {
           const isChosen = chosen === i
           const isRight = reveal && correct === i
@@ -114,7 +114,7 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
               key={i}
               onClick={() => answer(i)}
               disabled={chosen != null || reveal || timeUp || waiting}
-              className={`btn !justify-start !min-h-16 gap-3 text-left text-lg disabled:!opacity-100 ${bg} ${dim ? '!opacity-45' : ''} ${waiting ? '!opacity-50 pointer-events-none' : ''}`}
+              className={`btn !justify-start !min-h-16 gap-3 text-left text-lg disabled:!opacity-100 ${bg} ${dim ? '!opacity-45' : ''}`}
             >
               <span
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-[2.5px] border-ink font-extrabold text-ink ${payload.variant === 'verdade' ? (i === 0 ? 'bg-mint' : 'bg-coral') : BADGES[i % 4]}`}
