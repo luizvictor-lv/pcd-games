@@ -119,6 +119,17 @@ service cloud.firestore {
         allow delete: if isHost(code);
       }
 
+      // Call de voz: cada um anuncia a própria sessão de áudio
+      match /voice/{pid} {
+        allow read: if signedIn();
+        allow create, update: if isMember(code)
+          && pid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['sessionId', 'trackName', 'muted', 'updatedAt'])
+          && request.resource.data.sessionId is string
+          && request.resource.data.sessionId.size() <= 80;
+        allow delete: if pid == request.auth.uid || isHost(code);
+      }
+
       match /rounds/{gr} {
         allow read: if signedIn();
         allow write: if isHost(code);

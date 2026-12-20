@@ -12,6 +12,8 @@ import { FinalScreen } from './FinalScreen'
 import { ImpostorScreen } from './ImpostorScreen'
 import { QuemSouScreen } from './QuemSouScreen'
 import { TeclaScreen } from './TeclaScreen'
+import { VoiceBar } from '../components/VoiceBar'
+import { useVoice } from '../hooks/useVoice'
 import { GAME_TITLES } from '../data/gameTitles'
 import { isQuizLike } from '../types'
 import type { Session } from '../types'
@@ -19,6 +21,7 @@ import type { Session } from '../types'
 export function RoomScreen({ session, onExit }: { session: Session; onExit: () => void }) {
   const state = useRoomState(session)
   useHostEngine(state)
+  const voice = useVoice(session.code, session.uid)
   const [confirmLeave, setConfirmLeave] = useState(false)
   const [muted, setMutedState] = useState(isMuted())
   useEffect(() => {
@@ -120,6 +123,8 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
           Sair
         </button>
       </header>
+
+      <VoiceBar voice={voice} players={state.players} uid={session.uid} />
 
       {!state.online && <ErrorBanner message="Sem internet. O jogo continua assim que a conexão voltar." />}
       {state.error && <ErrorBanner message={state.error} />}

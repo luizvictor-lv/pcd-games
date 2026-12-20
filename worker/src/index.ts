@@ -11,6 +11,8 @@ interface Env {
   GEMINI_MODEL?: string
   ANTHROPIC_API_KEY?: string // opcional: se existir, gera perguntas com o Claude
   CLAUDE_MODEL?: string
+  CALLS_APP_ID?: string // Cloudflare Realtime (áudio das salas)
+  CALLS_APP_SECRET?: string
 }
 
 // ---------------------------------------------------------------------
@@ -379,6 +381,38 @@ Responda "valid" (true/false) e "reason": UMA frase curta em português explican
   return json({ ok: true, valid: Boolean(out.valid), reason: String(out.reason ?? '').slice(0, 200) })
 }
 
+// ---------------------------------------------------------------------
+// Áudio das salas: repassa ao Cloudflare Realtime (SFU) sem expor a chave
+// ---------------------------------------------------------------------
+const SFU = 'https://rtc.live.cloudflare.com/v1/apps'
+const SESSION_RE = /^[A-Za-z0-9_-]{8,80}$/
+
+async function calls(env: Env, body: Record<string, unknown>): Promise<Response> {
+  if (!env.CALLS_APP_ID || !env.CALLS_APP_SECRET) return json({ ok: false, error: 'áudio não configurado' }, 503)
+  const op = String(body.op ?? '')
+  const sid = String(body.sessionId ?? '')
+  const payload = body.body && typeof body.body === 'object' ? JSON.stringify(body.body) : undefined
+  if (payload && payload.length > 60000) return json({ ok: false, error: 'pedido grande demais' }, 400)
+  let method = 'POST'
+  let path = ''
+  if (op === 'new_session') path = '/sessions/new'
+  else {
+    if (!SESSION_RE.test(sid)) return json({ ok: false, error: 'sessão inválida' }, 400)
+    if (op === 'tracks_new') path = `/sessions/${sid}/tracks/new`
+    else if (op === 'renegotiate') (method = 'PUT'), (path = `/sessions/${sid}/renegotiate`)
+    else if (op === 'tracks_close') (method = 'PUT'), (path = `/sessions/${sid}/tracks/close`)
+    else return json({ ok: false, error: 'operação inválida' }, 400)
+  }
+  const res = await fetch(`${SFU}/${env.CALLS_APP_ID}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${env.CALLS_APP_SECRET}`, 'Content-Type': 'application/json' },
+    body: payload,
+  })
+  const text = await res.text()
+  if (!res.ok) console.log('calls erro', op, res.status, text.slice(0, 200))
+  return new Response(text, { status: res.status, headers: { ...CORS, 'Content-Type': 'application/json' } })
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS })
@@ -392,6 +426,15 @@ export default {
       body = await req.json()
     } catch {
       return json({ ok: false, error: 'JSON inválido' }, 400)
+    }
+
+    if (body.action === 'calls') {
+      try {
+        return await calls(env, body)
+      } catch (e) {
+        console.log('calls falha', String(e))
+        return json({ ok: false, error: 'falha no áudio' }, 502)
+      }
     }
 
     try {
