@@ -70,6 +70,8 @@ export class VoiceCall {
   private meter: number | null = null
   private closed = false
   private wanted: VoicePeer[] = []
+  private cand: Record<string, number> = {}
+  private diag = ''
   muted = false
 
   private uid: string
@@ -115,6 +117,13 @@ export class VoiceCall {
     }
     const pc = new RTCPeerConnection({ iceServers, bundlePolicy: 'max-bundle' })
     this.pc = pc
+    if (voiceTest) {
+      pc.onicecandidate = (e) => {
+        const t = e.candidate?.type
+        if (t) this.cand[t] = (this.cand[t] ?? 0) + 1
+      }
+      this.diag = `servidores: ${iceServers.map((x) => [x.urls].flat().join('|')).join(' ; ').slice(0, 200)}`
+    }
     pc.ontrack = (e) => {
       const mid = e.transceiver.mid ?? ''
       const id = this.byMid.get(mid)
@@ -147,7 +156,12 @@ export class VoiceCall {
     const pc = this.pc!
     if (pc.connectionState === 'connected') return Promise.resolve()
     return new Promise((resolve, reject) => {
-      const t = setTimeout(() => reject(new Error('Não conectou ao áudio. Verifique a internet.')), 15000)
+      const t = setTimeout(() => {
+        const extra = voiceTest
+          ? ` [ice=${pc.iceConnectionState} conn=${pc.connectionState} gather=${pc.iceGatheringState} cand=${JSON.stringify(this.cand)} ${this.diag}]`
+          : ''
+        reject(new Error('Não conectou ao áudio. Verifique a internet.' + extra))
+      }, 15000)
       const check = () => {
         if (pc.connectionState === 'connected') {
           clearTimeout(t)
