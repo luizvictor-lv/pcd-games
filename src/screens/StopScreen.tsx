@@ -1,3 +1,4 @@
+import { NO_ASSIST } from '../lib/noAssist'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Card, ErrorBanner, Spinner, TimerBar } from '../components/ui'
 import { Scoreboard } from '../components/Scoreboard'
@@ -153,8 +154,8 @@ function StopPlay({ state, uid }: { state: RoomState; uid: string }) {
                 value={v}
                 disabled={isStopping || spinning}
                 maxLength={40}
-                autoCapitalize="words"
-                autoCorrect="off"
+                {...NO_ASSIST}
+                name={`stop-${theme}-${payload.letter}`}
                 enterKeyHint="next"
                 onChange={(e) => setAnswers((cur) => ({ ...cur, [theme]: e.target.value }))}
                 placeholder={spinning ? '' : `${payload.letter}…`}

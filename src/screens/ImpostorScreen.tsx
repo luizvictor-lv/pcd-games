@@ -6,6 +6,7 @@ import { useNow } from '../hooks/useNow'
 import { useCountdownTicks } from '../hooks/useCountdownTicks'
 import { friendlyError, saveMove } from '../services/gameService'
 import { sfx } from '../lib/sound'
+import { NO_ASSIST } from '../lib/noAssist'
 import type { ImpostorPayload } from '../types'
 import type { RoomState } from '../hooks/useRoomState'
 
@@ -146,7 +147,7 @@ function CluePhase({ state, uid, sent, onError }: { state: RoomState; uid: strin
           onKeyDown={(e) => e.key === 'Enter' && send()}
           placeholder="Ex.: pedra"
           className="field"
-          autoComplete="off"
+          {...NO_ASSIST}
         />
         <button onClick={send} disabled={busy || !clue.trim()} className="btn btn-sun !w-auto px-4" aria-label="Enviar dica">
           {busy ? <Spinner small /> : sent && sent === clue.trim() ? '✓' : 'Enviar'}
