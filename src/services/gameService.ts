@@ -558,6 +558,31 @@ function sameSubject(a: Set<string>, b: Set<string>): boolean {
   return (common >= 3 && common / Math.min(a.size, b.size) >= 0.75) || common / union >= 0.5
 }
 
+// Personagens, lugares e histórias citados (nomes próprios), para não ter 2 perguntas da mesma história
+const COMMON_NAMES = new Set(
+  'deus senhor jesus cristo biblia israel testamento novo antigo espirito santo qual quem quantos quantas quanto como onde quando segundo verdade mentira pai filho'.split(' '),
+)
+// Histórias citadas sem nome próprio contam como o personagem principal
+const STORY_WORDS: Record<string, string> = {
+  diluvio: 'noe', arca: 'noe', peixe: 'jonas', baleia: 'jonas', ninive: 'jonas', leoes: 'daniel', gigante: 'golias',
+  funda: 'golias', sarca: 'moises', pragas: 'moises', mandamentos: 'moises', manjedoura: 'belem', fornalha: 'daniel',
+}
+const plain = (w: string) => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+function entities(text: string, answer = ''): Set<string> {
+  const out = new Set<string>()
+  const words = text.replace(/[^\p{L}\s-]/gu, ' ').split(/\s+/).filter(Boolean)
+  words.forEach((w, i) => {
+    if (i === 0) return
+    if (/^\p{Lu}\p{Ll}{2,}/u.test(w) && !COMMON_NAMES.has(plain(w))) out.add(plain(w))
+  })
+  for (const w of answer.split(/\s+/)) if (/^\p{Lu}\p{Ll}{2,}/u.test(w) && !COMMON_NAMES.has(plain(w))) out.add(plain(w))
+  for (const w of words) {
+    const story = STORY_WORDS[plain(w)]
+    if (story) out.add(story)
+  }
+  return out
+}
+
 // Cada pedido à IA foca em uma parte da Bíblia, para variar os assuntos
 const FOCUS = [
   'Gênesis e Êxodo (criação, patriarcas, José, Moisés)',
@@ -580,6 +605,7 @@ async function buildQuizDeck(room: Room, c: QuizConfig): Promise<{ deck: string[
   const used = new Set([...(c.used ?? []), ...seenOnDevice(type)])
 
   const fresh: BankQuestion[] = []
+  const deckEntities = new Set<string>()
   const aiMode = type === 'quiz' ? 'quiz' : type === 'verdade' ? 'tf' : null
   if (c.useAI && aiMode) {
     const bank = await loadBank(room.code)
@@ -589,12 +615,14 @@ async function buildQuizDeck(room: Room, c: QuizConfig): Promise<{ deck: string[
       ...pool.filter((q) => used.has(q.id)).map((q) => q.text),
     ]
     // Pede um pouco a mais que o necessário, em lotes paralelos com focos diferentes
-    const want = Math.min(30, c.rounds + 4)
+    const want = Math.min(36, c.rounds + 8)
     const batches = Math.min(4, Math.ceil(want / 8))
     const per = Math.ceil(want / batches)
     const focuses = shuffle(FOCUS).slice(0, batches)
     const avoid = pastTexts.slice(-120).map((t) => t.slice(0, 110))
-    const results = await Promise.all(focuses.map((f) => generateQuiz(level, per, avoid, aiMode, f)))
+    const results = await Promise.all(
+      focuses.map((f) => generateQuiz(level, per, avoid, aiMode, `${f}; no máximo uma pergunta por personagem ou história`)),
+    )
 
     // Descarta perguntas sobre o mesmo assunto de algo já jogado ou repetidas entre si
     // Perguntas do jogo que ainda vão sair não contam; só o que já foi jogado e o que a IA trouxe agora
@@ -603,6 +631,10 @@ async function buildQuizDeck(room: Room, c: QuizConfig): Promise<{ deck: string[
     for (const q of results.flat()) {
       const kw = keywords(q.question + ' ' + (aiMode === 'quiz' ? q.options[0] : ''))
       if (seenKw.some((k) => sameSubject(kw, k))) continue
+      // Mesmo personagem/história de outra pergunta desta partida? Pula.
+      const ent = entities(q.question, aiMode === 'quiz' ? q.options[0] : '')
+      if ([...ent].some((e) => deckEntities.has(e))) continue
+      ent.forEach((e) => deckEntities.add(e))
       seenKw.push(kw)
       fresh.push({ ...q, id: `ai-${stamp}-${fresh.length}`, level })
       if (fresh.length >= c.rounds) break
@@ -624,7 +656,21 @@ async function buildQuizDeck(room: Room, c: QuizConfig): Promise<{ deck: string[
   const unseen = shuffle(pool.filter((q) => !used.has(q.id) && !clash(q.full)).map((q) => q.id))
   const seenAgain = shuffle(pool.filter((q) => used.has(q.id) && !clash(q.full)).map((q) => q.id))
   const localNeeded = Math.max(0, c.rounds - fresh.length)
-  const local = [...unseen, ...seenAgain].slice(0, localNeeded)
+  // Escolhe do banco evitando personagens que já estão na partida; só repete personagem se faltar pergunta
+  const fullById = new Map(pool.map((q) => [q.id, q.full]))
+  const local: string[] = []
+  const spare: string[] = []
+  for (const id of [...unseen, ...seenAgain]) {
+    if (local.length >= localNeeded) break
+    const ent = entities(fullById.get(id) ?? '')
+    if ([...ent].some((e) => deckEntities.has(e))) {
+      spare.push(id)
+      continue
+    }
+    ent.forEach((e) => deckEntities.add(e))
+    local.push(id)
+  }
+  while (local.length < localNeeded && spare.length) local.push(spare.shift()!)
   const deck = shuffle([...fresh.map((q) => q.id), ...local])
   const rounds = Math.min(c.rounds, deck.length)
 
