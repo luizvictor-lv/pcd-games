@@ -7,5 +7,8 @@ compatibility_date = "2026-12-01"
 FIREBASE_PROJECT_ID = "pcd-games-fa2f6"
 # Opcional: modelos em ordem de preferência, separados por vírgula
 GEMINI_MODEL = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash-lite"
+CLAUDE_MODEL = "claude-haiku-5-5"
+# App de áudio (Cloudflare Realtime). A chave fica como Secret: CALLS_APP_SECRET
+CALLS_APP_ID = "913fb50c063ae2697ccdb71cc25d7892"
 
 # A chave NÃO fica aqui. Rode:  npx wrangler secret put GEMINI_API_KEY
