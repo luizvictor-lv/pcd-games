@@ -6,7 +6,6 @@ import { useNow } from '../hooks/useNow'
 import { useCountdownTicks } from '../hooks/useCountdownTicks'
 import { firstLetter, friendlyError, saveMove, TECLA_LETTERS } from '../services/gameService'
 import { sfx } from '../lib/sound'
-import { NO_ASSIST } from '../lib/noAssist'
 import type { TeclaPayload } from '../types'
 import type { RoomState } from '../hooks/useRoomState'
 
@@ -194,7 +193,7 @@ function Board({
             }}
             placeholder={`Um(a) ${p.theme.toLowerCase()}…`}
             className="field"
-            {...NO_ASSIST}
+            autoComplete="off"
             maxLength={30}
             autoFocus
           />
