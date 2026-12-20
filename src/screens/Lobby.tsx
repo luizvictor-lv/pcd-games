@@ -195,7 +195,7 @@ function StopSettings({
       <h3 className="text-lg font-extrabold">Regras do Stop</h3>
       <Stepper label="Rodadas" value={config.rounds} min={1} max={15} disabled={!editable} onChange={(rounds) => onChange({ ...config, rounds })} />
       <Stepper label="Tempo para escrever" value={config.seconds} min={30} max={180} step={15} suffix="s" disabled={!editable} onChange={(seconds) => onChange({ ...config, seconds })} />
-      <Stepper label="Tempo de votação" value={config.votingSeconds} min={20} max={120} step={10} suffix="s" disabled={!editable} onChange={(votingSeconds) => onChange({ ...config, votingSeconds })} />
+      <Stepper label="Votação por tema" value={config.votingSeconds} min={10} max={60} step={5} suffix="s" disabled={!editable} onChange={(votingSeconds) => onChange({ ...config, votingSeconds })} />
       {aiAvailable && (
         <Toggle
           label="Dica na votação"

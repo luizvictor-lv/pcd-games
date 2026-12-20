@@ -33,6 +33,7 @@ export interface StopPayload {
   themes: string[]
   stoppedBy?: string
   rouletteUntil?: number // horário (servidor) em que a roleta da letra termina
+  voteIndex?: number // tema que está sendo avaliado agora
 }
 
 /** Datas já convertidas para milissegundos (horário do servidor). */
@@ -85,6 +86,7 @@ export interface StopVoteDoc {
   round: number
   voterId: string
   votes: Record<string, StopResult>
+  confirmed?: Record<string, boolean>
 }
 
 export interface AiVerdict {

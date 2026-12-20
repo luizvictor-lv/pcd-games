@@ -191,7 +191,7 @@ export function defaultQuizConfig(): QuizConfig {
   return { rounds: 10, seconds: 20, useAI: true }
 }
 export function defaultStopConfig(themes: string[]): StopConfig {
-  return { rounds: 5, seconds: 90, votingSeconds: 60, themes, useAI: true }
+  return { rounds: 5, seconds: 90, votingSeconds: 25, themes, useAI: true }
 }
 
 function cleanNick(n: string): string {
@@ -387,7 +387,15 @@ export function watchStopAnswers(code: string, gr: string, cb: (a: StopAnswerDoc
 export function watchStopVotes(code: string, gr: string, cb: (v: StopVoteDoc[]) => void): Unsubscribe {
   const q = query(collection(getDb(), 'rooms', code, 'stopVotes'), where('gr', '==', gr))
   return onSnapshot(q, (qs) =>
-    cb(qs.docs.map((d) => ({ id: d.id, round: d.data().round, voterId: d.data().voterId, votes: d.data().votes ?? {} }))),
+    cb(
+      qs.docs.map((d) => ({
+        id: d.id,
+        round: d.data().round,
+        voterId: d.data().voterId,
+        votes: d.data().votes ?? {},
+        confirmed: d.data().confirmed ?? {},
+      })),
+    ),
   )
 }
 
@@ -537,12 +545,31 @@ export async function hostTimeUp(room: Room) {
 export async function openVoting(room: Room) {
   if (room.status !== 'stopping') return
   const config = room.config as StopConfig
+  // Votação tema por tema: todo mundo avalia o mesmo tema ao mesmo tempo
   await updateDoc(roomRef(room.code), {
     status: 'voting',
+    'currentPayload.voteIndex': 0,
     ...timing(config.votingSeconds),
     updatedAt: serverTimestamp(),
   })
   void runValidation(room).catch(() => {})
+}
+
+/** Passa para o próximo tema da votação (ou fecha a rodada no último). */
+export async function nextVoteTheme(room: Room) {
+  if (room.status !== 'voting') return
+  const payload = room.currentPayload as StopPayload
+  const config = room.config as StopConfig
+  const next = (payload.voteIndex ?? 0) + 1
+  if (next >= payload.themes.length) {
+    await finalizeStopRound(room)
+    return
+  }
+  await updateDoc(roomRef(room.code), {
+    'currentPayload.voteIndex': next,
+    ...timing(config.votingSeconds),
+    updatedAt: serverTimestamp(),
+  })
 }
 
 /** Valida palavras únicas (tema + palavra) e grava em rounds/{gr}.ai aos poucos. */
@@ -672,13 +699,19 @@ export async function pressStop(room: Room, nickname: string) {
   })
 }
 
-export async function saveVotes(room: Room, uid: string, votes: Record<string, StopResult>) {
+export async function saveVotes(
+  room: Room,
+  uid: string,
+  votes: Record<string, StopResult>,
+  confirmed: Record<string, boolean> = {},
+) {
   const gr = roundKey(room)
   await setDoc(doc(getDb(), 'rooms', room.code, 'stopVotes', `${gr}_${uid}`), {
     gr,
     round: room.currentRound,
     voterId: uid,
     votes,
+    confirmed, // temas em que a pessoa já tocou em "Avaliar"
     updatedAt: serverTimestamp(),
   })
 }

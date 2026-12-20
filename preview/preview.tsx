@@ -28,8 +28,9 @@ const stopAnswers = [
   { id: '1', round: 1, playerId: 'me', answers: { Nome: 'Marcos', 'Cidade/Estado/País': 'Maceió', Animal: 'Macaco', 'Fruta/Verdura/Legume': 'Manga' } },
   { id: '2', round: 1, playerId: 'p2', answers: { Nome: 'Mariana', 'Cidade/Estado/País': 'Manaus', Animal: 'Macaco', 'Fruta/Verdura/Legume': 'Melão' } },
   { id: '3', round: 1, playerId: 'p3', answers: { Nome: 'Maria', 'Cidade/Estado/País': 'Minas Gerais', Animal: 'Mosquito', 'Fruta/Verdura/Legume': 'Banana' } },
+  { id: '4', round: 1, playerId: 'p4', answers: { Nome: 'Mel', 'Cidade/Estado/País': 'Mossoró', Animal: 'Baleia', 'Fruta/Verdura/Legume': 'Maçã' } },
 ]
-const stopPayload = { kind: 'stop' as const, letter: 'M', themes }
+const stopPayload = { kind: 'stop' as const, letter: 'M', themes, voteIndex: 2 }
 const stopCfg = { rounds: 5, seconds: 90, votingSeconds: 60, themes, useAI: true }
 
 const screens: Record<string, () => JSX.Element> = {
@@ -39,8 +40,8 @@ const screens: Record<string, () => JSX.Element> = {
   reveal: () => <QuizScreen state={{ ...base({ status: 'reveal', currentPayload: { ...quizPayload, correct: 1 } }), quizAnswers: [{ id: 'x', round: 3, playerId: 'me', selectedOption: 1, answeredAt: now, isCorrect: true, points: 812 }] }} uid="me" />,
   stop: () => <StopScreen state={base({ gameType: 'stop', config: stopCfg, status: 'playing', currentPayload: stopPayload, endsAt: now + 50000, durationMs: 90000 })} uid="me" />,
   voting: () => <StopScreen state={{ ...base({ gameType: 'stop', config: stopCfg, status: 'voting', currentPayload: stopPayload, endsAt: now + 40000, durationMs: 60000 }), stopAnswers,
-    stopVotes: [{ id: 'v', round: 1, voterId: 'p2', votes: { 'p3|Nome': 'valid' } }],
-    roundDoc: { ai: { 'Nome|maria': { valid: true, reason: 'Maria é um nome próprio comum.', source: 'ai' }, 'Fruta/Verdura/Legume|melao': { valid: true, reason: 'Melão é uma fruta.', source: 'ai' }, 'Animal|mosquito': { valid: null, reason: 'Começa com a letra certa; a turma decide.', source: 'local' } } } }} uid="me" />,
+    stopVotes: [{ id: 'v', round: 1, voterId: 'p2', votes: {}, confirmed: { Animal: true } }], roundReady: true,
+    roundDoc: { ai: { 'Nome|maria': { valid: true, reason: 'Maria é um nome próprio comum.', source: 'ai' }, 'Fruta/Verdura/Legume|melao': { valid: true, reason: 'Melão é uma fruta.', source: 'ai' }, 'Animal|mosquito': { valid: false, reason: 'Mosquito é inseto, mas conta como animal.', source: 'ai' } } } }} uid="me" />,
   results: () => <StopScreen state={{ ...base({ gameType: 'stop', config: stopCfg, status: 'reveal', currentPayload: stopPayload }), stopAnswers,
     roundDoc: { results: { 'me|Nome': { result: 'valid', points: 10 }, 'p2|Nome': { result: 'valid', points: 10 }, 'p3|Nome': { result: 'valid', points: 10 }, 'me|Animal': { result: 'duplicate', points: 5 }, 'p2|Animal': { result: 'duplicate', points: 5 }, 'p3|Animal': { result: 'valid', points: 10 }, 'p3|Fruta/Verdura/Legume': { result: 'invalid', points: 0 }, 'me|Fruta/Verdura/Legume': { result: 'valid', points: 10 } } } }} uid="me" />,
   final: () => <FinalScreen state={base({ status: 'finished' })} uid="me" onLeave={() => {}} />,

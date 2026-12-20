@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import {
-  finalizeStopRound,
+  nextVoteTheme,
   HOST_TIMEOUT_MS,
   hostTimeUp,
   openVoting,
@@ -8,7 +8,6 @@ import {
   roundKey,
   serverNow,
 } from '../services/gameService'
-import { normalize } from '../data/stopData'
 import type { StopPayload } from '../types'
 import type { RoomState } from './useRoomState'
 
@@ -57,22 +56,14 @@ export function useHostEngine(state: RoomState) {
 
         if (room.status === 'voting') {
           const payload = room.currentPayload as StopPayload
-          const L = normalize(payload.letter)
-          const allVoted =
+          const idx = payload.voteIndex ?? 0
+          const theme = payload.themes[idx]
+          // Todo mundo que está ativo já tocou em "Avaliar" neste tema?
+          const allConfirmed =
             roundReady &&
-            active.length > 1 &&
-            active.every((voter) => {
-              const mine = stopVotes.find((v) => v.voterId === voter.id)?.votes ?? {}
-              return stopAnswers.every(
-                (a) =>
-                  a.playerId === voter.id ||
-                  payload.themes.every((t) => {
-                    const w = normalize(a.answers[t] ?? '')
-                    return !w || w[0] !== L || mine[`${a.playerId}|${t}`] !== undefined
-                  }),
-              )
-            })
-          if (timeUp || allVoted) run(`final:${gr}`, () => finalizeStopRound(room))
+            active.length > 0 &&
+            active.every((p) => stopVotes.some((v) => v.voterId === p.id && v.confirmed?.[theme]))
+          if (timeUp || allConfirmed) run(`vote:${gr}:${idx}`, () => nextVoteTheme(room))
         }
       }
     }

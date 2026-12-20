@@ -6,8 +6,8 @@ import { useNow } from '../hooks/useNow'
 import { normalize } from '../data/stopData'
 import { tap } from '../lib/haptics'
 import {
-  finalizeStopRound,
   friendlyError,
+  nextVoteTheme,
   pressStop,
   roundKey,
   saveStopAnswers,
@@ -209,170 +209,184 @@ function buildGroups(state: RoomState, payload: StopPayload): Group[] {
   return [...map.values()]
 }
 
-const VOTE_BTNS: { vote: StopResult; label: string; on: string }[] = [
-  { vote: 'valid', label: 'Vale', on: 'bg-mint' },
-  { vote: 'duplicate', label: 'Repetida', on: 'bg-sun' },
-  { vote: 'invalid', label: 'Não vale', on: 'bg-coral text-paper' },
-]
-
 function StopVoting({ state, uid }: { state: RoomState; uid: string }) {
   const room = state.room!
   const payload = room.currentPayload as StopPayload
   const now = useNow()
   const gr = roundKey(room)
-  const groups = useMemo(() => buildGroups(state, payload), [state.stopAnswers, payload]) // eslint-disable-line react-hooks/exhaustive-deps
+  const idx = Math.min(payload.voteIndex ?? 0, payload.themes.length - 1)
+  const theme = payload.themes[idx]
+  const allGroups = useMemo(() => buildGroups(state, payload), [state.stopAnswers, payload]) // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = allGroups.filter((g) => g.theme === theme)
   const ai = state.roundDoc.ai ?? {}
 
-  const serverVotes = state.stopVotes.find((v) => v.voterId === uid)?.votes
-  const votesKey = `pcd.votes.${room.code}.${gr}`
+  // Votos e confirmações deste jogador (guardados também no aparelho)
+  const mineServer = state.stopVotes.find((v) => v.voterId === uid)
+  const storeKey = `pcd.votes.${room.code}.${gr}`
   const [votes, setVotes] = useState<Record<string, StopResult>>(() => {
     try {
-      return JSON.parse(localStorage.getItem(votesKey) ?? '{}')
+      return JSON.parse(localStorage.getItem(storeKey) ?? '{}').votes ?? {}
     } catch {
       return {}
     }
   })
-  const hydrated = useRef<string | null>(null)
-  useEffect(() => {
-    if (serverVotes && hydrated.current !== gr) {
-      hydrated.current = gr
-      setVotes((cur) => ({ ...serverVotes, ...cur }))
+  const [confirmed, setConfirmed] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(storeKey) ?? '{}').confirmed ?? {}
+    } catch {
+      return {}
     }
-  }, [serverVotes, gr])
+  })
+  const hydrated = useRef(false)
+  useEffect(() => {
+    if (mineServer && !hydrated.current) {
+      hydrated.current = true
+      setVotes((cur) => ({ ...mineServer.votes, ...cur }))
+      setConfirmed((cur) => ({ ...(mineServer.confirmed ?? {}), ...cur }))
+    }
+  }, [mineServer])
 
-  const dirty = useRef(Object.keys(votes).length > 0)
+  const dirty = useRef(false)
   useEffect(() => {
     try {
-      localStorage.setItem(votesKey, JSON.stringify(votes))
+      localStorage.setItem(storeKey, JSON.stringify({ votes, confirmed }))
     } catch {
       /* ignora */
     }
     if (!dirty.current) return
-    const t = setTimeout(() => saveVotes(room, uid, votes).catch(() => {}), 400)
+    const t = setTimeout(() => saveVotes(room, uid, votes, confirmed).catch(() => {}), 250)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [votes])
+  }, [votes, confirmed])
 
-  function vote(g: Group, v: StopResult) {
+  const voteOf = (g: Group): StopResult => {
+    const target = g.owners.find((p) => p !== uid)
+    return (target && votes[`${target}|${g.theme}`]) || 'valid'
+  }
+
+  function toggle(g: Group) {
+    if (g.wrongLetter || g.owners.every((p) => p === uid)) return
     tap()
     dirty.current = true
+    const next: StopResult = voteOf(g) === 'invalid' ? 'valid' : 'invalid'
     setVotes((cur) => {
-      const next = { ...cur }
-      for (const pid of g.owners) if (pid !== uid) next[`${pid}|${g.theme}`] = v
-      return next
+      const n = { ...cur }
+      for (const pid of g.owners) if (pid !== uid) n[`${pid}|${g.theme}`] = next
+      return n
     })
   }
 
-  // Contagem de votos por grupo (sem mostrar quem votou)
-  function tally(g: Group) {
-    const t = { valid: 0, duplicate: 0, invalid: 0 }
-    for (const vd of state.stopVotes) {
-      const target = g.owners.find((pid) => pid !== vd.voterId)
-      if (!target) continue
-      const v = vd.votes[`${target}|${g.theme}`]
-      if (v) t[v]++
-    }
-    return t
+  function confirm() {
+    tap()
+    dirty.current = true
+    // O que a pessoa não tocou conta como "vale"
+    setVotes((cur) => {
+      const n = { ...cur }
+      for (const g of groups) {
+        if (g.wrongLetter) continue
+        for (const pid of g.owners) if (pid !== uid && !n[`${pid}|${theme}`]) n[`${pid}|${theme}`] = 'valid'
+      }
+      return n
+    })
+    setConfirmed((cur) => ({ ...cur, [theme]: true }))
   }
 
-  const [ending, setEnding] = useState(false)
+  const done = !!confirmed[theme]
+  const active = state.players.filter((p) => now - p.lastSeen < 30_000)
+  const confirmedCount = active.filter((p) =>
+    p.id === uid ? done : state.stopVotes.some((v) => v.voterId === p.id && v.confirmed?.[theme]),
+  ).length
+
+  const [skipping, setSkipping] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  async function endVoting() {
-    setEnding(true)
+  async function skip() {
+    setSkipping(true)
     try {
-      await finalizeStopRound(room)
+      await nextVoteTheme(room)
     } catch (e) {
       setError(friendlyError(e))
     } finally {
-      setEnding(false)
+      setSkipping(false)
     }
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-4">
-        <span className="tile h-16 w-16 shrink-0 -rotate-3 text-4xl">{payload.letter}</span>
-        <div>
-          <p className="text-xl leading-tight font-extrabold">Hora de votar</p>
-          <p className="font-medium text-paper/85">Ninguém sabe de quem é cada resposta.</p>
+      <div className="sticky top-0 z-30 -mx-5 px-5 pt-2 pb-3" style={{ background: 'var(--color-board)' }}>
+        <div className="flex items-center gap-3">
+          <span className="tile h-16 w-16 shrink-0 -rotate-3 text-4xl">{payload.letter}</span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-paper/85">
+              Tema {idx + 1} de {payload.themes.length}
+            </p>
+            <p className="truncate text-2xl leading-tight font-extrabold" key={theme}>
+              {theme}
+            </p>
+          </div>
+        </div>
+        <div className="mt-3">
+          <TimerBar endsAt={room.endsAt} durationMs={room.durationMs} now={now} />
         </div>
       </div>
-      <TimerBar endsAt={room.endsAt} durationMs={room.durationMs} now={now} />
 
-      {state.stopAnswers.length === 0 && (
-        <div className="flex flex-col items-center gap-2 py-8 font-semibold">
-          <Spinner />
-          Juntando as respostas…
-        </div>
-      )}
-
-      {payload.themes.map((theme) => {
-        const list = groups.filter((g) => g.theme === theme)
-        return (
-          <section key={theme} className="flex flex-col gap-2">
-            <h3 className="px-1 text-lg font-extrabold">{theme}</h3>
-            {list.length === 0 && <p className="px-1 text-paper/75">Ninguém respondeu este tema.</p>}
-            {list.map((g) => {
+      <div className="card animate-pop p-4" key={`list-${theme}`}>
+        <p className="mb-3 text-sm font-semibold text-soft">Toque na resposta que não vale. Ninguém vê de quem é.</p>
+        {state.stopAnswers.length === 0 ? (
+          <div className="flex items-center gap-2 py-4 font-semibold">
+            <Spinner small /> Juntando as respostas…
+          </div>
+        ) : groups.length === 0 ? (
+          <p className="py-2 font-semibold">Ninguém respondeu este tema.</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
+            {groups.map((g) => {
               const onlyMine = g.owners.every((p) => p === uid)
-              const includesMine = g.owners.includes(uid)
-              const target = g.owners.find((p) => p !== uid)
-              const myVote = target ? votes[`${target}|${theme}`] : undefined
+              const v = g.wrongLetter ? 'invalid' : voteOf(g)
               const verdict = ai[g.key]
-              const t = tally(g)
+              const color = g.wrongLetter ? 'bg-paper-2 !text-soft line-through' : v === 'invalid' ? 'btn-coral' : 'bg-mint'
               return (
-                <Card key={g.key} className="flex flex-col gap-3 p-3">
-                  <div className="flex items-start gap-2">
-                    <span className="min-w-0 flex-1 text-xl font-extrabold break-words">{g.text}</span>
-                    {g.owners.length > 1 && (
-                      <span className="chip shrink-0 bg-sun !py-0.5 !text-xs">
-                        {g.owners.length}× igual
-                      </span>
-                    )}
-                    {includesMine && <span className="chip shrink-0 bg-sky !py-0.5 !text-xs">sua</span>}
-                  </div>
-
-                  {g.wrongLetter ? (
-                    <p className="text-sm font-bold text-[#d22f2f]">Não começa com {payload.letter}, então não conta.</p>
-                  ) : verdict ? (
-                    <p className="card-flat px-3 py-2 text-sm">
-                      {verdict.valid !== null && (
-                        <span className="font-bold">{verdict.valid ? 'Parece que vale. ' : 'Parece que não vale. '}</span>
-                      )}
-                      <span className="text-soft">{verdict.reason}</span>
-                    </p>
-                  ) : (
-                    <p className="text-sm text-soft">Conferindo a palavra…</p>
+                <div key={g.key} className="flex flex-col items-center gap-1">
+                  <button
+                    onClick={() => toggle(g)}
+                    disabled={g.wrongLetter || onlyMine}
+                    className={`btn !min-h-14 !px-3 text-center text-lg leading-tight font-extrabold break-words disabled:!opacity-100 ${color}`}
+                    aria-pressed={v === 'invalid'}
+                  >
+                    {g.text}
+                  </button>
+                  <span className="text-center text-xs font-bold">
+                    {g.wrongLetter
+                      ? `Não começa com ${payload.letter}`
+                      : onlyMine
+                        ? 'Sua resposta'
+                        : v === 'invalid'
+                          ? 'Não vale'
+                          : g.owners.length > 1
+                            ? `Vale (${g.owners.length} iguais, 5 pts)`
+                            : 'Vale'}
+                  </span>
+                  {!g.wrongLetter && verdict?.valid === false && v !== 'invalid' && (
+                    <span className="text-center text-xs text-[#d22f2f]">Parece que não vale: {verdict.reason}</span>
                   )}
-
-                  {!g.wrongLetter && !onlyMine && (
-                    <div className="grid grid-cols-3 gap-2">
-                      {VOTE_BTNS.map((b) => (
-                        <button
-                          key={b.vote}
-                          onClick={() => vote(g, b.vote)}
-                          className={`rounded-lg border-2 border-ink py-2 text-sm font-bold transition active:scale-95 ${myVote === b.vote ? b.on : 'bg-paper text-ink'}`}
-                        >
-                          {b.label}
-                          {t[b.vote] > 0 && <span className="ml-1 opacity-70">({t[b.vote]})</span>}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {onlyMine && !g.wrongLetter && <p className="text-sm text-soft">A turma está votando na sua resposta.</p>}
-                </Card>
+                </div>
               )
             })}
-          </section>
-        )
-      })}
+          </div>
+        )}
+      </div>
 
       <ErrorBanner message={error} onClose={() => setError(null)} />
-      <p className="text-center text-sm font-medium text-paper/80">Resposta sem voto vale. Resposta igual à de outra pessoa vale 5 pontos.</p>
-      {state.isHost && (
-        <Button variant="secondary" onClick={endVoting} loading={ending}>
-          Encerrar votação
+
+      <div className="safe-bottom sticky bottom-0 -mx-5 flex flex-col gap-2 px-5 pt-3" style={{ background: 'linear-gradient(transparent, var(--color-board) 30%)' }}>
+        <Button onClick={confirm} className={done ? '!bg-mint' : ''}>
+          {done ? `Avaliado ✓  (${confirmedCount} de ${active.length})` : 'Avaliar'}
         </Button>
-      )}
+        {state.isHost && done && confirmedCount < active.length && (
+          <button onClick={skip} disabled={skipping} className="py-1 text-sm font-bold text-paper/85 underline">
+            Não esperar os outros
+          </button>
+        )}
+      </div>
     </div>
   )
 }
