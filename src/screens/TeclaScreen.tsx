@@ -234,7 +234,7 @@ function Board({
           )
         })}
       </div>
-      {!myTurn && <p className="text-center text-sm text-soft">Espere sua vez. Se a palavra de alguém não valer, toque em 👎 Não vale.</p>}
+      {!myTurn && p.current !== uid && <p className="text-center text-sm text-soft">Espere sua vez. Se a palavra de alguém não valer, toque em 👎 Não vale.</p>}
     </div>
   )
 }
