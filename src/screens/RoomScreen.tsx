@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { App as CapApp } from '@capacitor/app'
 import { Button, ErrorBanner, FullScreenMessage, Logo, Spinner } from '../components/ui'
 import { useRoomState } from '../hooks/useRoomState'
 import { useHostEngine } from '../hooks/useHostEngine'
+import { isMuted, onMuteChange, setMuted, sfx } from '../lib/sound'
 import { finishNow, leaveRoom } from '../services/gameService'
 import { Lobby } from './Lobby'
 import { QuizScreen } from './QuizScreen'
@@ -14,6 +15,21 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
   const state = useRoomState(session)
   useHostEngine(state)
   const [confirmLeave, setConfirmLeave] = useState(false)
+  const [muted, setMutedState] = useState(isMuted())
+  useEffect(() => {
+    const off = onMuteChange(setMutedState)
+    return () => {
+      off()
+    }
+  }, [])
+
+  // Som quando alguém entra na sala de espera
+  const count = state.players.length
+  const prevCount = useRef(count)
+  useEffect(() => {
+    if (state.room?.status === 'lobby' && count > prevCount.current && prevCount.current > 0) sfx.join()
+    prevCount.current = count
+  }, [count, state.room?.status])
   const [leaving, setLeaving] = useState(false)
   const room = state.room
 
@@ -87,6 +103,14 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
             {state.isHost ? ', você comanda 👑' : ''}
           </p>
         </div>
+        <button
+          onClick={() => setMuted(!muted)}
+          className="flex h-9 w-9 items-center justify-center rounded-lg border-2 border-paper/60 text-lg"
+          aria-label={muted ? 'Ligar som' : 'Desligar som'}
+          aria-pressed={muted}
+        >
+          {muted ? '🔇' : '🔊'}
+        </button>
         <button onClick={() => setConfirmLeave(true)} className="rounded-lg border-2 border-paper/60 px-3 py-1.5 text-sm font-bold">
           Sair
         </button>

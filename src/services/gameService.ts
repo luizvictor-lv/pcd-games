@@ -151,6 +151,28 @@ export function clearSession() {
     /* ignora */
   }
 }
+export const AVATARS = ['😎', '🤠', '🥳', '🤓', '😇', '🦁', '🐯', '🐼', '🐸', '🐵', '🦊', '🐶', '🐱', '🦄', '🐙', '🐧', '🦉', '🐢', '⚽', '🎸', '👑', '🔥', '🌵', '🍕']
+const AVATAR_KEY = 'pcd.avatar'
+
+export function myAvatar(): string {
+  try {
+    const a = localStorage.getItem(AVATAR_KEY)
+    if (a) return a
+    const pick = AVATARS[Math.floor(Math.random() * AVATARS.length)]
+    localStorage.setItem(AVATAR_KEY, pick)
+    return pick
+  } catch {
+    return '😎'
+  }
+}
+export function saveAvatar(a: string) {
+  try {
+    localStorage.setItem(AVATAR_KEY, a)
+  } catch {
+    /* ignora */
+  }
+}
+
 export function lastNickname(): string {
   try {
     return localStorage.getItem(NICK_KEY) ?? ''
@@ -182,13 +204,25 @@ function toRoom(s: DocumentSnapshot<DocumentData>): Room | null {
 }
 
 const roomRef = (code: string) => doc(getDb(), 'rooms', code)
+
+async function createPlayerDoc(code: string, uid: string, nickname: string) {
+  const ref = doc(getDb(), 'rooms', code, 'players', uid)
+  const base = { nickname, score: 0, joinedAt: serverTimestamp(), lastSeen: serverTimestamp() }
+  try {
+    await setDoc(ref, { ...base, avatar: myAvatar() })
+  } catch (e) {
+    // Regras antigas não aceitam "avatar": entra sem ele
+    if (String((e as { code?: string })?.code).includes('permission-denied')) await setDoc(ref, base)
+    else throw e
+  }
+}
 const playersCol = (code: string) => collection(getDb(), 'rooms', code, 'players')
 
 // ---------------------------------------------------------------------
 // Criar / entrar / sair
 // ---------------------------------------------------------------------
 export function defaultQuizConfig(): QuizConfig {
-  return { rounds: 10, seconds: 20, useAI: true }
+  return { rounds: 10, seconds: 20, useAI: true, level: 'misto' }
 }
 export function defaultStopConfig(themes: string[]): StopConfig {
   return { rounds: 5, seconds: 90, votingSeconds: 25, themes, useAI: true }
@@ -228,12 +262,7 @@ export async function createRoom(gameType: GameType, config: QuizConfig | StopCo
       return true
     })
     if (!created) continue
-    await setDoc(doc(playersCol(code), user.uid), {
-      nickname: nick,
-      score: 0,
-      joinedAt: serverTimestamp(),
-      lastSeen: serverTimestamp(),
-    })
+    await createPlayerDoc(code, user.uid, nick)
     const session = { code, uid: user.uid, nickname: nick }
     saveSession(session)
     return session
@@ -258,12 +287,9 @@ export async function joinRoom(rawCode: string, nickname: string): Promise<Sessi
     if (players.size >= 20) throw new GameError('Sala cheia (máximo 20 jogadores).')
     const taken = players.docs.some((p) => normalize(p.data().nickname ?? '') === normalize(nick))
     if (taken) throw new GameError('Esse apelido já está na sala. Escolha outro.')
-    await setDoc(doc(playersCol(code), user.uid), {
-      nickname: nick,
-      score: 0,
-      joinedAt: serverTimestamp(),
-      lastSeen: serverTimestamp(),
-    })
+    await createPlayerDoc(code, user.uid, nick)
+  } else if (mine.data().avatar !== myAvatar()) {
+    updateDoc(mine.ref, { avatar: myAvatar() }).catch(() => {})
   }
   const session = { code, uid: user.uid, nickname: mine ? (mine.data().nickname as string) : nick }
   saveSession(session)
@@ -348,6 +374,8 @@ export function watchPlayers(code: string, cb: (p: Player[]) => void, onError: (
           score: v.score ?? 0,
           joinedAt: ms(v.joinedAt) ?? 0,
           lastSeen: ms(v.lastSeen) ?? 0,
+          avatar: v.avatar,
+          readyFor: v.readyFor,
         } satisfies Player
       })
       list.sort((a, b) => a.joinedAt - b.joinedAt)
@@ -416,8 +444,10 @@ export async function startGame(room: Room) {
   let config: QuizConfig | StopConfig
   if (room.gameType === 'quiz') {
     const c = room.config as QuizConfig
-    const rounds = Math.min(c.rounds, QUIZ_QUESTIONS.length)
-    config = { ...c, rounds, deck: shuffle(QUIZ_QUESTIONS.map((q) => q.id)).slice(0, rounds) }
+    const level = c.level ?? 'misto'
+    const pool = QUIZ_QUESTIONS.filter((q) => level === 'misto' || q.level === level)
+    const rounds = Math.min(c.rounds, pool.length)
+    config = { ...c, rounds, deck: shuffle(pool.map((q) => q.id)).slice(0, rounds) }
   } else {
     const c = room.config as StopConfig
     const rounds = Math.min(c.rounds, STOP_LETTERS.length)
@@ -665,6 +695,11 @@ export async function finishNow(room: Room) {
 // ---------------------------------------------------------------------
 // Ações dos jogadores
 // ---------------------------------------------------------------------
+/** Marca "Estou pronto" para sair desta rodada. */
+export async function setReady(room: Room, uid: string) {
+  await updateDoc(doc(playersCol(room.code), uid), { readyFor: roundKey(room) })
+}
+
 export async function submitQuizAnswer(room: Room, uid: string, option: number) {
   const gr = roundKey(room)
   await setDoc(doc(getDb(), 'rooms', room.code, 'quizAnswers', `${gr}_${uid}`), {

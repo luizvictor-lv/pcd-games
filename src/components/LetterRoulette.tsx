@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { STOP_LETTERS } from '../data/stopData'
-import { tap } from '../lib/haptics'
+import { sfx } from '../lib/sound'
 import { serverNow } from '../services/gameService'
 
 /**
@@ -35,7 +35,7 @@ export function LetterRoulette({ letter, until, now }: { letter: string; until: 
         } else {
           idx = (idx + 1) % STOP_LETTERS.length
           setShown(STOP_LETTERS[idx])
-          tap()
+          sfx.spin()
         }
       }
       raf = requestAnimationFrame(loop)
@@ -45,8 +45,16 @@ export function LetterRoulette({ letter, until, now }: { letter: string; until: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done, letter, until])
 
-  if (done) return null
   const landing = left < 350
+  const landed = useRef(false)
+  useEffect(() => {
+    if (landing && !done && !landed.current) {
+      landed.current = true
+      sfx.land()
+    }
+  }, [landing, done])
+
+  if (done) return null
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 bg-board p-6" role="status" aria-live="polite">
@@ -75,12 +83,7 @@ export function LetterRoulette({ letter, until, now }: { letter: string; until: 
 /** Alerta de tela cheia quando alguém aperta STOP. */
 export function StopAlert({ by, isMe, onDone }: { by: string; isMe?: boolean; onDone: () => void }) {
   useEffect(() => {
-    tap(true)
-    try {
-      navigator.vibrate?.([120, 60, 120])
-    } catch {
-      /* sem vibração */
-    }
+    sfx.stop()
     const t = setTimeout(onDone, 2200)
     return () => clearTimeout(t)
   }, [onDone])

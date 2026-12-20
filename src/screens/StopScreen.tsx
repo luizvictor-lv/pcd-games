@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Card, ErrorBanner, Spinner, TimerBar } from '../components/ui'
 import { Scoreboard } from '../components/Scoreboard'
 import { LetterRoulette, StopAlert } from '../components/LetterRoulette'
+import { ReadyBar } from '../components/ReadyBar'
+import { useCountdownTicks } from '../hooks/useCountdownTicks'
 import { useNow } from '../hooks/useNow'
 import { normalize } from '../data/stopData'
 import { tap } from '../lib/haptics'
@@ -12,7 +14,6 @@ import {
   roundKey,
   saveStopAnswers,
   saveVotes,
-  startNextRound,
 } from '../services/gameService'
 import type { StopPayload, StopResult } from '../types'
 import type { RoomState } from '../hooks/useRoomState'
@@ -84,6 +85,7 @@ function StopPlay({ state, uid }: { state: RoomState; uid: string }) {
   const filled = payload.themes.every((t) => normalize(answers[t] ?? '').length > 0)
   const isStopping = room.status === 'stopping'
   const spinning = !!payload.rouletteUntil && now < payload.rouletteUntil
+  useCountdownTicks(room.endsAt, now, room.status === 'playing' && !spinning, 10)
 
   // Alerta de STOP (uma vez por rodada; não aparece para quem recarregou depois)
   const [alertBy, setAlertBy] = useState<string | null>(null)
@@ -292,6 +294,7 @@ function StopVoting({ state, uid }: { state: RoomState; uid: string }) {
   }
 
   const done = !!confirmed[theme]
+  useCountdownTicks(room.endsAt, now, true, 3)
   const active = state.players.filter((p) => now - p.lastSeen < 30_000)
   const confirmedCount = active.filter((p) =>
     p.id === uid ? done : state.stopVotes.some((v) => v.voterId === p.id && v.confirmed?.[theme]),
@@ -404,25 +407,16 @@ function StopReveal({ state, uid }: { state: RoomState; uid: string }) {
   const room = state.room!
   const payload = room.currentPayload as StopPayload
   const results = state.roundDoc.results ?? {}
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const nameOf = (pid: string) => state.players.find((p) => p.id === pid)?.nickname ?? 'Saiu'
-  const isLast = room.currentRound >= room.config.rounds
+  const nameOf = (pid: string) => {
+    const p = state.players.find((x) => x.id === pid)
+    return p ? `${p.avatar ?? ''} ${p.nickname}`.trim() : 'Saiu'
+  }
 
   const deltas: Record<string, number> = {}
   for (const [key, r] of Object.entries(results)) {
     const pid = key.split('|')[0]
     deltas[pid] = (deltas[pid] ?? 0) + r.points
-  }
-
-  async function next() {
-    setBusy(true)
-    try {
-      await startNextRound(room)
-    } catch (e) {
-      setError(friendlyError(e))
-      setBusy(false)
-    }
   }
 
   return (
@@ -457,13 +451,7 @@ function StopReveal({ state, uid }: { state: RoomState; uid: string }) {
       </Card>
 
       <ErrorBanner message={error} onClose={() => setError(null)} />
-      {state.isHost ? (
-        <Button onClick={next} loading={busy}>
-          {isLast ? 'Ver o resultado final' : 'Próxima rodada'}
-        </Button>
-      ) : (
-        <p className="text-center font-semibold text-paper/85">Esperando o anfitrião seguir…</p>
-      )}
+      <ReadyBar state={state} uid={uid} />
     </div>
   )
 }

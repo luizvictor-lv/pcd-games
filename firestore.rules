@@ -54,12 +54,13 @@ service cloud.firestore {
         allow create: if signedIn()
           && pid == request.auth.uid
           && roomDoc(code).status != 'finished'
-          && request.resource.data.keys().hasOnly(['nickname', 'score', 'joinedAt', 'lastSeen'])
+          && request.resource.data.keys().hasOnly(['nickname', 'score', 'joinedAt', 'lastSeen', 'avatar'])
+          && (!('avatar' in request.resource.data) || (request.resource.data.avatar is string && request.resource.data.avatar.size() <= 16))
           && request.resource.data.score == 0
           && request.resource.data.nickname is string
           && request.resource.data.nickname.size() > 0
           && request.resource.data.nickname.size() <= 20;
-        allow update: if (pid == request.auth.uid && changed().hasOnly(['lastSeen'])) || isHost(code);
+        allow update: if (pid == request.auth.uid && changed().hasOnly(['lastSeen', 'readyFor', 'avatar'])) || isHost(code);
         allow delete: if pid == request.auth.uid || isHost(code);
       }
 

@@ -11,10 +11,10 @@ import type { Room } from '../src/types'
 
 const now = Date.now()
 const players = [
-  { id: 'me', nickname: 'Luiz', score: 1430, joinedAt: 1, lastSeen: now },
-  { id: 'p2', nickname: 'Ana Beatriz', score: 1720, joinedAt: 2, lastSeen: now },
-  { id: 'p3', nickname: 'Carlos', score: 980, joinedAt: 3, lastSeen: now },
-  { id: 'p4', nickname: 'Dani', score: 450, joinedAt: 4, lastSeen: now },
+  { id: 'me', nickname: 'Luiz', score: 1430, joinedAt: 1, lastSeen: now, avatar: '😎', readyFor: '1:3' },
+  { id: 'p2', nickname: 'Ana Beatriz', score: 1720, joinedAt: 2, lastSeen: now, avatar: '🦄', readyFor: '1:3' },
+  { id: 'p3', nickname: 'Carlos', score: 980, joinedAt: 3, lastSeen: now, avatar: '🤠' },
+  { id: 'p4', nickname: 'Dani', score: 450, joinedAt: 4, lastSeen: now, avatar: '🐸' },
 ]
 const themes = ['Nome', 'Cidade/Estado/País', 'Animal', 'Fruta/Verdura/Legume']
 const base = (r: Partial<Room>): RoomState => ({

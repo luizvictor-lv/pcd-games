@@ -1,10 +1,13 @@
 export type GameType = 'quiz' | 'stop'
 export type RoomStatus = 'lobby' | 'playing' | 'stopping' | 'voting' | 'reveal' | 'finished'
 
+export type QuizLevel = 'facil' | 'medio' | 'dificil' | 'impossivel' | 'misto'
+
 export interface QuizConfig {
   rounds: number
   seconds: number
   useAI: boolean
+  level?: QuizLevel
   deck?: string[] // ids das perguntas embaralhadas (definido ao iniciar)
 }
 
@@ -58,6 +61,8 @@ export interface Player {
   score: number
   joinedAt: number
   lastSeen: number
+  avatar?: string
+  readyFor?: string // rodada (gr) para a qual tocou "Estou pronto"
 }
 
 export interface QuizAnswer {

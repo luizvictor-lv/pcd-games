@@ -20,6 +20,9 @@ export function Scoreboard({
       {shown.map((p, i) => (
         <li key={p.id} className={`flex items-center gap-3 rounded-xl px-3 py-2 ${p.id === meId ? 'bg-sun' : 'bg-paper-2'}`}>
           <span className="w-6 text-center font-extrabold tabular-nums">{i + 1}º</span>
+          <span className="text-xl" aria-hidden>
+            {p.avatar ?? '🙂'}
+          </span>
           <span className="min-w-0 flex-1 truncate font-bold">
             {p.nickname}
             {p.id === meId && <span className="font-medium text-soft"> (você)</span>}

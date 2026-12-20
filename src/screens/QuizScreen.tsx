@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Card, ErrorBanner, Spinner, TimerBar } from '../components/ui'
+import { Card, ErrorBanner, Spinner, TimerBar } from '../components/ui'
 import { Scoreboard } from '../components/Scoreboard'
+import { ReadyBar } from '../components/ReadyBar'
 import { useNow } from '../hooks/useNow'
-import { friendlyError, roundKey, startNextRound, submitQuizAnswer } from '../services/gameService'
+import { friendlyError, roundKey, submitQuizAnswer } from '../services/gameService'
 import { tap } from '../lib/haptics'
+import { sfx } from '../lib/sound'
+import { useCountdownTicks } from '../hooks/useCountdownTicks'
 import type { QuizPayload } from '../types'
 import type { RoomState } from '../hooks/useRoomState'
 
 const LETTERS = ['A', 'B', 'C', 'D']
 const BADGES = ['bg-sky', 'bg-sun', 'bg-mint', 'bg-coral']
-const AUTO_NEXT_MS = 9000
 
 export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
   const room = state.room!
@@ -30,6 +32,17 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
   const chosen = myAnswer?.selectedOption ?? picked
   const reveal = room.status === 'reveal'
   const timeUp = room.endsAt != null && now >= room.endsAt
+  useCountdownTicks(room.endsAt, now, room.status === 'playing' && chosen == null)
+
+  // Som de acerto/erro quando a resposta é revelada
+  const played = useRef(false)
+  useEffect(() => {
+    if (!reveal || played.current) return
+    if (myAnswer && myAnswer.isCorrect === undefined) return // resultado ainda chegando
+    played.current = true
+    if (myAnswer?.isCorrect) sfx.correct()
+    else sfx.wrong()
+  }, [reveal, myAnswer?.isCorrect])
 
   async function answer(i: number) {
     if (chosen != null || reveal || timeUp || sending) return
@@ -46,29 +59,6 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
     }
   }
 
-  // Anfitrião: avança sozinho depois de alguns segundos na revelação
-  const advanced = useRef<string | null>(null)
-  const [nextBusy, setNextBusy] = useState(false)
-  async function next() {
-    if (advanced.current === gr) return
-    advanced.current = gr
-    setNextBusy(true)
-    try {
-      await startNextRound(room)
-    } catch (e) {
-      advanced.current = null
-      setError(friendlyError(e))
-    } finally {
-      setNextBusy(false)
-    }
-  }
-  useEffect(() => {
-    if (!state.isHost || !reveal) return
-    const t = setTimeout(next, AUTO_NEXT_MS)
-    return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.isHost, reveal, gr])
-
   if (!payload) {
     return (
       <div className="flex flex-col items-center gap-3 py-16 font-semibold">
@@ -81,7 +71,6 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
   const correct = payload.correct
   const deltas = Object.fromEntries(state.quizAnswers.map((a) => [a.playerId, a.points ?? 0]))
   const answeredCount = state.quizAnswers.length
-  const isLast = room.currentRound >= room.config.rounds
 
   return (
     <div className="flex flex-col gap-4">
@@ -146,13 +135,7 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
             <h3 className="mb-3 text-lg font-extrabold">Placar</h3>
             <Scoreboard players={state.players} meId={uid} hostUid={room.hostUid} deltas={deltas} limit={8} />
           </Card>
-          {state.isHost ? (
-            <Button onClick={next} loading={nextBusy}>
-              {isLast ? 'Ver o resultado final' : 'Próxima pergunta'}
-            </Button>
-          ) : (
-            <p className="text-center font-semibold text-paper/85">A próxima pergunta já vem…</p>
-          )}
+          <ReadyBar state={state} uid={uid} />
         </>
       )}
     </div>

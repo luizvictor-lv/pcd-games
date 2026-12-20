@@ -10,11 +10,16 @@ import {
   clearCodeFromUrl,
   joinRoom,
   lastNickname,
+  myAvatar,
+  saveAvatar,
+  AVATARS,
 } from '../services/gameService'
 import type { GameType, Session } from '../types'
 
 export function Home({ onEnter, initialCode }: { onEnter: (s: Session) => void; initialCode?: string | null }) {
   const [nickname, setNickname] = useState(lastNickname())
+  const [avatar, setAvatar] = useState(myAvatar())
+  const [picking, setPicking] = useState(false)
   const [code, setCode] = useState(initialCode ?? '')
   const [mode, setMode] = useState<'create' | 'join'>(initialCode ? 'join' : 'create')
   const [busy, setBusy] = useState<GameType | 'join' | null>(null)
@@ -61,15 +66,45 @@ export function Home({ onEnter, initialCode }: { onEnter: (s: Session) => void; 
           <label htmlFor="nick" className="mb-1.5 block font-bold">
             Como te chamam?
           </label>
-          <input
-            id="nick"
-            value={nickname}
-            maxLength={20}
-            autoComplete="nickname"
-            onChange={(e) => setNickname(e.target.value)}
-            placeholder="Seu apelido"
-            className="field"
-          />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setPicking((v) => !v)}
+              className="flex h-[3.4rem] w-[3.4rem] shrink-0 items-center justify-center rounded-xl border-[2.5px] border-ink bg-sun text-3xl"
+              aria-label={`Avatar ${avatar}. Toque para trocar`}
+              aria-expanded={picking}
+            >
+              {avatar}
+            </button>
+            <input
+              id="nick"
+              value={nickname}
+              maxLength={20}
+              autoComplete="nickname"
+              onChange={(e) => setNickname(e.target.value)}
+              placeholder="Seu apelido"
+              className="field"
+            />
+          </div>
+          {picking && (
+            <div className="animate-pop mt-2 grid grid-cols-6 gap-1.5 rounded-xl border-[2.5px] border-ink bg-paper-2 p-2" role="listbox" aria-label="Escolha seu avatar">
+              {AVATARS.map((a) => (
+                <button
+                  key={a}
+                  role="option"
+                  aria-selected={a === avatar}
+                  onClick={() => {
+                    setAvatar(a)
+                    saveAvatar(a)
+                    setPicking(false)
+                  }}
+                  className={`flex aspect-square items-center justify-center rounded-lg text-2xl ${a === avatar ? 'bg-sun ring-2 ring-ink' : 'bg-paper'}`}
+                >
+                  {a}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {initialCode && mode === 'join' && (

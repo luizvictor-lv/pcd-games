@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import {
   nextVoteTheme,
+  startNextRound,
   HOST_TIMEOUT_MS,
   hostTimeUp,
   openVoting,
@@ -9,6 +10,7 @@ import {
   serverNow,
 } from '../services/gameService'
 import type { StopPayload } from '../types'
+import { READY_TIMEOUT_MS } from '../components/ReadyBar'
 import type { RoomState } from './useRoomState'
 
 const STOP_GRACE_MS = 3000 // tempo para todos enviarem as respostas após o STOP
@@ -43,6 +45,15 @@ export function useHostEngine(state: RoomState) {
       if (room.gameType === 'quiz' && room.status === 'playing') {
         const allAnswered = roundReady && active.length > 0 && active.every((p) => quizAnswers.some((a) => a.playerId === p.id))
         if (timeUp || allAnswered) run(`reveal:${gr}`, () => revealQuiz(room))
+      }
+
+      // Entre rodadas: segue quando todos tocaram "Estou pronto" (ou depois de um tempo)
+      if (room.status === 'reveal') {
+        const k = `reveal:${gr}`
+        if (!seenAt.current.has(k)) seenAt.current.set(k, Date.now())
+        const allReady = active.length > 0 && active.every((p) => p.readyFor === gr)
+        const waited = Date.now() - (seenAt.current.get(k) ?? 0) >= READY_TIMEOUT_MS
+        if (allReady || waited) run(`next:${gr}`, () => startNextRound(room))
       }
 
       if (room.gameType === 'stop') {

@@ -1,8 +1,7 @@
-import { Capacitor } from '@capacitor/core'
-import { Haptics, ImpactStyle } from '@capacitor/haptics'
+import { sfx, vibrate } from './sound'
 
-/** Vibração leve (só no app Android/iOS). Nunca lança erro. */
+/** Toque leve (com som) ou forte (só vibração). */
 export function tap(strong = false) {
-  if (!Capacitor.isNativePlatform()) return
-  Haptics.impact({ style: strong ? ImpactStyle.Heavy : ImpactStyle.Light }).catch(() => {})
+  if (strong) vibrate([60, 40, 60])
+  else sfx.tap()
 }

@@ -4,7 +4,15 @@ import { ALL_THEMES } from '../data/stopData'
 import { QUIZ_QUESTIONS } from '../data/quizQuestions'
 import { aiAvailable } from '../services/aiService'
 import { friendlyError, inviteLink, startGame, updateConfig } from '../services/gameService'
-import type { QuizConfig, StopConfig } from '../types'
+import type { QuizConfig, QuizLevel, StopConfig } from '../types'
+
+const LEVELS: { id: QuizLevel; label: string; on: string }[] = [
+  { id: 'facil', label: 'Fácil', on: 'bg-mint' },
+  { id: 'medio', label: 'Médio', on: 'bg-sky' },
+  { id: 'dificil', label: 'Difícil', on: 'bg-sun' },
+  { id: 'impossivel', label: 'Impossível 💀', on: 'bg-coral text-paper' },
+  { id: 'misto', label: 'Misturado (todos os níveis)', on: 'bg-ink text-paper' },
+]
 import type { RoomState } from '../hooks/useRoomState'
 
 export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
@@ -102,8 +110,8 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
         <ul className="flex flex-wrap gap-2">
           {state.players.map((p) => (
             <li key={p.id} className={`chip animate-pop ${p.id === uid ? 'bg-sun' : 'bg-paper-2'}`}>
-              {p.id === room.hostUid && '👑 '}
-              {p.nickname}
+              {p.avatar ?? '🙂'} {p.nickname}
+              {p.id === room.hostUid && ' 👑'}
             </li>
           ))}
         </ul>
@@ -145,7 +153,23 @@ function QuizSettings({
   return (
     <Card className="flex flex-col gap-4">
       <h3 className="text-lg font-extrabold">Regras do quiz</h3>
-      <Stepper label="Perguntas" value={config.rounds} min={3} max={Math.min(30, QUIZ_QUESTIONS.length)} disabled={!editable} onChange={(rounds) => onChange({ ...config, rounds })} />
+      <Stepper label="Perguntas" value={config.rounds} min={3} max={Math.min(30, QUIZ_QUESTIONS.filter((q) => (config.level ?? 'misto') === 'misto' || q.level === config.level).length)} disabled={!editable} onChange={(rounds) => onChange({ ...config, rounds })} />
+      <div>
+        <p className="mb-2 font-semibold">Nível</p>
+        <div className="grid grid-cols-3 gap-1.5">
+          {LEVELS.map((l) => (
+            <button
+              key={l.id}
+              disabled={!editable}
+              onClick={() => onChange({ ...config, level: l.id })}
+              className={`chip !rounded-lg !px-2 py-2 text-center text-sm transition ${(config.level ?? 'misto') === l.id ? l.on : 'bg-paper text-soft'} ${l.id === 'misto' ? 'col-span-3' : ''}`}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
+        {(config.level ?? 'misto') === 'impossivel' && <p className="mt-1.5 text-sm text-soft">Só para quem lê a Bíblia de capa a capa. 😅</p>}
+      </div>
       <Stepper label="Tempo por pergunta" value={config.seconds} min={10} max={60} step={5} suffix="s" disabled={!editable} onChange={(seconds) => onChange({ ...config, seconds })} />
       {aiAvailable && (
         <Toggle

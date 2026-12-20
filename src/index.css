@@ -103,3 +103,14 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-pop, .animate-ready { animation: none; }
 }
+
+/* Pódio: barras sobem, jogadores pulam em seguida */
+@keyframes podium-grow { from { transform: scaleY(0) } to { transform: scaleY(1) } }
+.podium-grow { transform-origin: bottom; animation: podium-grow .55s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes podium-pop { 0% { transform: translateY(24px) scale(.6); opacity: 0 } 70% { transform: translateY(-6px) scale(1.05); opacity: 1 } 100% { transform: none; opacity: 1 } }
+.podium-pop { animation: podium-pop .5s ease-out both; }
+@keyframes podium-crown { 0% { transform: translateY(-30px) rotate(-20deg); opacity: 0 } 100% { transform: none; opacity: 1 } }
+.podium-crown { animation: podium-crown .5s cubic-bezier(.2,.9,.3,1.4) both; }
+@media (prefers-reduced-motion: reduce) {
+  .podium-grow, .podium-pop, .podium-crown { animation: none; }
+}
