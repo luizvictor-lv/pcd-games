@@ -63,9 +63,9 @@ export interface GeneratedQuestion {
 }
 
 /** Pede perguntas inéditas. Nunca lança erro: sem IA, devolve lista vazia. */
-export async function generateQuiz(level: string, count: number, avoid: string[]): Promise<GeneratedQuestion[]> {
+export async function generateQuiz(level: string, count: number, avoid: string[], mode: 'quiz' | 'tf' = 'quiz'): Promise<GeneratedQuestion[]> {
   const r = await callHelper<{ questions: GeneratedQuestion[] }>(
-    { action: 'generate_quiz', level, count, avoid: avoid.slice(0, 60) },
+    { action: 'generate_quiz', mode, level, count, avoid: avoid.slice(0, 60) },
     40_000,
   )
   const list = Array.isArray(r?.questions) ? r!.questions : []
@@ -75,7 +75,8 @@ export async function generateQuiz(level: string, count: number, avoid: string[]
       typeof q.question === 'string' &&
       q.question.length > 8 &&
       Array.isArray(q.options) &&
-      q.options.length === 4 &&
-      new Set(q.options.map((o) => String(o).trim().toLowerCase())).size === 4,
+      (mode === 'tf'
+        ? q.options.length === 2 && ['Verdade', 'Mentira'].includes(q.options[0])
+        : q.options.length === 4 && new Set(q.options.map((o) => String(o).trim().toLowerCase())).size === 4),
   )
 }

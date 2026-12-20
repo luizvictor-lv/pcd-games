@@ -1,6 +1,11 @@
 import { useEffect, useRef } from 'react'
 import {
   nextVoteTheme,
+  impostorOpenVoting,
+  impostorFinalize,
+  quemSouFinalize,
+  quemSouSecret,
+  guessMatches,
   startNextRound,
   HOST_TIMEOUT_MS,
   hostTimeUp,
@@ -9,7 +14,8 @@ import {
   roundKey,
   serverNow,
 } from '../services/gameService'
-import type { StopPayload } from '../types'
+import type { QuemSouPayload, StopPayload } from '../types'
+import { isQuizLike } from '../types'
 import { READY_TIMEOUT_MS } from '../components/ReadyBar'
 import type { RoomState } from './useRoomState'
 
@@ -20,7 +26,7 @@ const STOP_GRACE_MS = 3000 // tempo para todos enviarem as respostas após o STO
  * revela respostas, abre e encerra votações.
  */
 export function useHostEngine(state: RoomState) {
-  const { room, isHost, players, quizAnswers, stopAnswers, stopVotes, roundReady } = state
+  const { room, isHost, players, quizAnswers, stopAnswers, stopVotes, roundReady, moves } = state
   const locks = useRef(new Set<string>())
   const seenAt = useRef(new Map<string, number>())
 
@@ -42,7 +48,7 @@ export function useHostEngine(state: RoomState) {
       const timeUp = room.endsAt != null && now >= room.endsAt
       const active = players.filter((p) => now - p.lastSeen < HOST_TIMEOUT_MS)
 
-      if (room.gameType === 'quiz' && room.status === 'playing') {
+      if (isQuizLike(room.gameType) && room.status === 'playing') {
         const allAnswered = roundReady && active.length > 0 && active.every((p) => quizAnswers.some((a) => a.playerId === p.id))
         if (timeUp || allAnswered) run(`reveal:${gr}`, () => revealQuiz(room))
       }
@@ -54,6 +60,36 @@ export function useHostEngine(state: RoomState) {
         const allReady = active.length > 0 && active.every((p) => p.readyFor === gr)
         const waited = Date.now() - (seenAt.current.get(k) ?? 0) >= READY_TIMEOUT_MS
         if (allReady || waited) run(`next:${gr}`, () => startNextRound(room))
+      }
+
+      if (room.gameType === 'impostor') {
+        const moveOf = (id: string) => moves.find((m) => m.playerId === id)?.data ?? {}
+        if (room.status === 'playing') {
+          const allClues = roundReady && active.length > 0 && active.every((p) => String(moveOf(p.id).clue ?? '').trim())
+          if (timeUp || allClues) run(`imp-vote:${gr}`, () => impostorOpenVoting(room))
+        }
+        if (room.status === 'voting') {
+          const allVoted = roundReady && active.length > 0 && active.every((p) => moveOf(p.id).vote)
+          if (timeUp || allVoted) run(`imp-final:${gr}`, () => impostorFinalize(room))
+        }
+      }
+
+      if (room.gameType === 'quemsou' && room.status === 'playing') {
+        const payload = room.currentPayload as QuemSouPayload
+        const g = moves.find((m) => m.playerId === payload.guesserId)?.data ?? {}
+        const guesses = Array.isArray(g.guesses) ? (g.guesses as string[]) : []
+        const confirmed = moves.some((m) => m.playerId !== payload.guesserId && m.data.confirm === true)
+        if (timeUp || g.giveUp === true) run(`qs-end:${gr}`, () => quemSouFinalize(room, false))
+        else if (confirmed) run(`qs-ok:${gr}`, () => quemSouFinalize(room, true))
+        else if (guesses.length) {
+          const k = `qs-guess:${gr}:${guesses.length}`
+          run(k, async () => {
+            const id = await quemSouSecret(room)
+            const right = !!id && guessMatches(guesses[guesses.length - 1], id)
+            if (right) await quemSouFinalize(room, true)
+            else if (guesses.length >= 3) await quemSouFinalize(room, false)
+          })
+        }
       }
 
       if (room.gameType === 'stop') {
@@ -82,5 +118,5 @@ export function useHostEngine(state: RoomState) {
     tick()
     const id = setInterval(tick, 500)
     return () => clearInterval(id)
-  }, [isHost, room, players, quizAnswers, stopAnswers, stopVotes, roundReady])
+  }, [isHost, room, players, quizAnswers, stopAnswers, stopVotes, roundReady, moves])
 }

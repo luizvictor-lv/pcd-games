@@ -202,7 +202,71 @@ function cleanQuestions(raw: unknown, count: number): GenQ[] {
   return out
 }
 
+function cleanStatements(raw: unknown, count: number): GenQ[] {
+  const list = (raw as { statements?: unknown[] })?.statements ?? []
+  const out: GenQ[] = []
+  for (const item of list) {
+    const q = item as { text?: unknown; truth?: unknown; explain?: unknown }
+    const text = String(q.text ?? '').trim()
+    if (text.length < 10 || text.length > 200 || typeof q.truth !== 'boolean') continue
+    out.push({
+      question: text,
+      options: q.truth ? ['Verdade', 'Mentira'] : ['Mentira', 'Verdade'],
+      reference: String(q.explain ?? '').slice(0, 160),
+    })
+    if (out.length >= count) break
+  }
+  return out
+}
+
+async function generateStatements(env: Env, body: Record<string, unknown>) {
+  const level = String(body.level ?? 'misto')
+  const count = Math.max(1, Math.min(15, Number(body.count) || 10))
+  const avoid = Array.isArray(body.avoid) ? body.avoid.map((a) => String(a).slice(0, 140)).slice(0, 60) : []
+  const system = `Você cria frases para o jogo "Verdade ou Mentira" bíblico, em português do Brasil, para amigos da igreja.
+Regras obrigatórias:
+- Cada frase afirma um fato. Metade verdadeiras (está claramente na Bíblia) e metade falsas (troca de nome, número, lugar ou um mito popular que não está na Bíblia, como "a fruta proibida era uma maçã").
+- Só use fatos claros do texto bíblico; nada de tradição ou opinião.
+- Frases curtas (até 140 caracteres), sem "não" duplo nem pegadinha de palavra.
+- "explain" diz em uma frase curta o que a Bíblia realmente diz, com a referência (ex.: "Foram 40 dias e 40 noites (Gênesis 7:12)").
+- Confira cada frase antes; se tiver dúvida, descarte.
+Responda só com JSON no formato {"statements":[{"text":"...","truth":true,"explain":"..."}]}`
+  const prompt = `Crie ${count} frases diferentes entre si, misturando verdadeiras e falsas.
+Nível: ${LEVEL_TEXT[level] ?? LEVEL_TEXT.misto}
+Varie bem os livros (Antigo e Novo Testamento).
+${avoid.length ? `Não repita estes assuntos já usados:\n- ${avoid.join('\n- ')}` : ''}`
+
+  let questions: GenQ[] = []
+  if (env.ANTHROPIC_API_KEY) {
+    try {
+      questions = cleanStatements(extractJson(await askClaude(env, system, prompt)), count)
+    } catch (e) {
+      console.log('claude erro', String(e))
+    }
+  }
+  if (!questions.length && env.GEMINI_API_KEY) {
+    const out = await askGemini(env, `${system}\n\n${prompt}`, {
+      type: 'OBJECT',
+      properties: {
+        statements: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: { text: { type: 'STRING' }, truth: { type: 'BOOLEAN' }, explain: { type: 'STRING' } },
+            required: ['text', 'truth', 'explain'],
+          },
+        },
+      },
+      required: ['statements'],
+    }, 4000)
+    questions = cleanStatements(out, count)
+  }
+  if (!questions.length) throw new Error('nenhuma frase gerada')
+  return json({ ok: true, questions })
+}
+
 async function generateQuiz(env: Env, body: Record<string, unknown>) {
+  if (body.mode === 'tf') return generateStatements(env, body)
   const level = String(body.level ?? 'misto')
   const count = Math.max(1, Math.min(15, Number(body.count) || 10))
   const avoid = Array.isArray(body.avoid) ? body.avoid.map((a) => String(a).slice(0, 140)).slice(0, 60) : []

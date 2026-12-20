@@ -9,6 +9,10 @@ import { Lobby } from './Lobby'
 import { QuizScreen } from './QuizScreen'
 import { StopScreen } from './StopScreen'
 import { FinalScreen } from './FinalScreen'
+import { ImpostorScreen } from './ImpostorScreen'
+import { QuemSouScreen } from './QuemSouScreen'
+import { GAME_TITLES } from '../data/gameTitles'
+import { isQuizLike } from '../types'
 import type { Session } from '../types'
 
 export function RoomScreen({ session, onExit }: { session: Session; onExit: () => void }) {
@@ -90,7 +94,7 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
   }
 
   const r = room!
-  const title = r.gameType === 'quiz' ? 'Quiz Bíblico' : 'Stop'
+  const title = GAME_TITLES[r.gameType] ?? 'PCD Games'
 
   return (
     <div className="safe-top safe-bottom mx-auto flex min-h-svh w-full max-w-md flex-col gap-4 px-5">
@@ -123,8 +127,12 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
         {r.status === 'lobby' && <Lobby state={state} uid={session.uid} />}
         {r.status === 'finished' && <FinalScreen state={state} uid={session.uid} onLeave={leave} />}
         {r.status !== 'lobby' && r.status !== 'finished' &&
-          (r.gameType === 'quiz' ? (
+          (isQuizLike(r.gameType) ? (
             <QuizScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
+          ) : r.gameType === 'impostor' ? (
+            <ImpostorScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
+          ) : r.gameType === 'quemsou' ? (
+            <QuemSouScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
           ) : (
             <StopScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
           ))}

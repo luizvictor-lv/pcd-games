@@ -1,4 +1,8 @@
-export type GameType = 'quiz' | 'stop'
+export type GameType = 'quiz' | 'stop' | 'verdade' | 'versiculo' | 'impostor' | 'quemsou'
+
+/** Jogos que usam o motor do quiz (pergunta + alternativas). */
+export const QUIZ_LIKE: GameType[] = ['quiz', 'verdade', 'versiculo']
+export const isQuizLike = (t: GameType) => QUIZ_LIKE.includes(t)
 export type RoomStatus = 'lobby' | 'playing' | 'stopping' | 'voting' | 'reveal' | 'finished'
 
 export type QuizLevel = 'facil' | 'medio' | 'dificil' | 'impossivel' | 'misto'
@@ -21,8 +25,22 @@ export interface StopConfig {
   letters?: string[] // letras sorteadas (definido ao iniciar)
 }
 
+export interface ImpostorConfig {
+  rounds: number
+  clueSeconds: number
+  voteSeconds: number
+  categories: string[]
+}
+
+export interface QuemSouConfig {
+  rounds: number
+  seconds: number
+}
+
 export interface QuizPayload {
   kind: 'quiz'
+  variant?: 'quiz' | 'verdade' | 'versiculo'
+  explain?: string // explicação mostrada na revelação (Verdade ou Mentira)
   questionId: string
   question: string
   options: string[]
@@ -40,15 +58,55 @@ export interface StopPayload {
   voteIndex?: number // tema que está sendo avaliado agora
 }
 
+export interface ImpostorPayload {
+  kind: 'impostor'
+  category: string
+  // revelação
+  word?: string
+  impostorId?: string
+  caught?: boolean
+}
+
+export interface QuemSouQA {
+  q: string
+  at: number
+}
+
+export interface QuemSouPayload {
+  kind: 'quemsou'
+  guesserId: string
+  // revelação
+  character?: string
+  guessedRight?: boolean
+  points?: number
+}
+
+/** Carta secreta de cada jogador na rodada (só o dono lê). */
+export interface Card {
+  gr: string
+  role: 'player' | 'impostor' | 'guesser' | 'helper'
+  category?: string
+  word?: string
+  character?: string
+  tip?: string
+}
+
+/** Jogada genérica de um jogador na rodada (dica, voto, pergunta, resposta…). */
+export interface MoveDoc {
+  id: string
+  playerId: string
+  data: Record<string, unknown>
+}
+
 /** Datas já convertidas para milissegundos (horário do servidor). */
 export interface Room {
   code: string
   gameType: GameType
-  config: QuizConfig | StopConfig
+  config: QuizConfig | StopConfig | ImpostorConfig | QuemSouConfig
   status: RoomStatus
   game: number // nº da partida na sala (muda a cada "jogar de novo")
   currentRound: number
-  currentPayload: QuizPayload | StopPayload | null
+  currentPayload: QuizPayload | StopPayload | ImpostorPayload | QuemSouPayload | null
   startedAt: number | null
   endsAt: number | null
   durationMs: number

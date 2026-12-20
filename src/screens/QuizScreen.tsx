@@ -76,14 +76,19 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <span className="font-semibold text-paper/85">
-          Pergunta {room.currentRound} de {room.config.rounds}
+          {payload.variant === 'verdade' ? 'Frase' : payload.variant === 'versiculo' ? 'Versículo' : 'Pergunta'} {room.currentRound} de {room.config.rounds}
         </span>
       </div>
       {!reveal && <TimerBar endsAt={room.endsAt} durationMs={room.durationMs} now={now} />}
 
       <div className="card animate-pop p-5" key={gr}>
-        <h2 className="text-2xl leading-tight font-extrabold text-balance">{payload.question}</h2>
+        {payload.variant === 'verdade' && <p className="mb-1 text-sm font-semibold text-soft">Está na Bíblia?</p>}
+        {payload.variant === 'versiculo' && <p className="mb-1 text-sm font-semibold text-soft">Complete o versículo</p>}
+        <h2 className="text-2xl leading-tight font-extrabold text-balance">
+          {payload.variant === 'versiculo' ? `“${payload.question} …”` : payload.question}
+        </h2>
         {reveal && payload.reference && <p className="mt-2 font-medium text-soft">📜 {payload.reference}</p>}
+        {reveal && payload.explain && <p className="mt-2 font-medium text-soft">💡 {payload.explain}</p>}
       </div>
 
       <div className="flex flex-col gap-3">
@@ -100,8 +105,10 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
               disabled={chosen != null || reveal || timeUp}
               className={`btn !justify-start !min-h-16 gap-3 text-left text-lg disabled:!opacity-100 ${bg} ${dim ? '!opacity-45' : ''}`}
             >
-              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-[2.5px] border-ink font-extrabold text-ink ${BADGES[i % 4]}`}>
-                {LETTERS[i]}
+              <span
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-[2.5px] border-ink font-extrabold text-ink ${payload.variant === 'verdade' ? (i === 0 ? 'bg-mint' : 'bg-coral') : BADGES[i % 4]}`}
+              >
+                {payload.variant === 'verdade' ? (i === 0 ? '✓' : '✗') : LETTERS[i]}
               </span>
               <span className="flex-1 break-words">{opt}</span>
               {isRight && <span className="text-xl" aria-label="correta">✔</span>}

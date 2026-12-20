@@ -4,8 +4,7 @@ import { firebaseConfigured } from '../lib/firebase'
 import { DEFAULT_THEMES } from '../data/stopData'
 import {
   createRoom,
-  defaultQuizConfig,
-  defaultStopConfig,
+  defaultConfigFor,
   friendlyError,
   clearCodeFromUrl,
   joinRoom,
@@ -15,6 +14,15 @@ import {
   AVATARS,
 } from '../services/gameService'
 import type { GameType, Session } from '../types'
+
+const GAMES: { type: GameType; emoji: string; color: string; title: string; text: string }[] = [
+  { type: 'quiz', emoji: '📖', color: 'bg-sky', title: 'Quiz Bíblico', text: 'Múltipla escolha. Quem acerta mais rápido leva mais pontos.' },
+  { type: 'stop', emoji: '✋', color: 'bg-coral', title: 'Stop', text: 'Sorteia a letra, todo mundo escreve e a turma vota.' },
+  { type: 'impostor', emoji: '🤫', color: 'bg-ink', title: 'Impostor', text: 'Todos sabem a palavra, menos um. Dê dicas e descubra quem é.' },
+  { type: 'quemsou', emoji: '❓', color: 'bg-sun', title: 'Quem sou eu?', text: 'Descubra o personagem bíblico fazendo perguntas de sim ou não.' },
+  { type: 'verdade', emoji: '⚖️', color: 'bg-mint', title: 'Verdade ou Mentira', text: 'Isso está na Bíblia ou não? Decida rápido.' },
+  { type: 'versiculo', emoji: '📜', color: 'bg-paper-2', title: 'Complete o versículo', text: 'Escolha o final certo de versículos conhecidos.' },
+]
 
 export function Home({ onEnter, initialCode }: { onEnter: (s: Session) => void; initialCode?: string | null }) {
   const [nickname, setNickname] = useState(lastNickname())
@@ -29,7 +37,7 @@ export function Home({ onEnter, initialCode }: { onEnter: (s: Session) => void; 
     setError(null)
     setBusy(type)
     try {
-      const config = type === 'quiz' ? defaultQuizConfig() : defaultStopConfig(DEFAULT_THEMES)
+      const config = defaultConfigFor(type, DEFAULT_THEMES)
       onEnter(await createRoom(type, config, nickname))
     } catch (e) {
       setError(friendlyError(e))
@@ -129,24 +137,18 @@ export function Home({ onEnter, initialCode }: { onEnter: (s: Session) => void; 
 
         {mode === 'create' ? (
           <div className="flex flex-col gap-3">
-            <GameCard
-              emoji="📖"
-              color="bg-sky"
-              title="Quiz Bíblico"
-              text="Múltipla escolha. Quem acerta mais rápido leva mais pontos."
-              loading={busy === 'quiz'}
-              disabled={!!busy || !nickname.trim()}
-              onClick={() => create('quiz')}
-            />
-            <GameCard
-              emoji="✋"
-              color="bg-coral"
-              title="Stop"
-              text="Sorteia a letra, todo mundo escreve e a turma vota."
-              loading={busy === 'stop'}
-              disabled={!!busy || !nickname.trim()}
-              onClick={() => create('stop')}
-            />
+            {GAMES.map((g) => (
+              <GameCard
+                key={g.type}
+                emoji={g.emoji}
+                color={g.color}
+                title={g.title}
+                text={g.text}
+                loading={busy === g.type}
+                disabled={!!busy || !nickname.trim()}
+                onClick={() => create(g.type)}
+              />
+            ))}
             {!nickname.trim() && <p className="text-center text-sm text-soft">Escreva seu apelido para escolher um jogo.</p>}
           </div>
         ) : (

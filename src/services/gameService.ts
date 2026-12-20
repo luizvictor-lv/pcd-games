@@ -22,13 +22,23 @@ import {
 import { ensureUser, getDb } from '../lib/firebase'
 import { QUESTIONS_BY_ID, QUIZ_QUESTIONS } from '../data/quizQuestions'
 import { normalize, STOP_LETTERS } from '../data/stopData'
+import { TF_STATEMENTS } from '../data/verdadeData'
+import { VERSES } from '../data/versiculoData'
+import { CHARACTERS, CHARACTERS_BY_ID, IMPOSTOR_WORDS } from '../data/partyData'
 import { generateQuiz, reformulateQuiz, validateStopWord, type GeneratedQuestion } from './aiService'
 import { scoreStopRound } from './scoring'
 export { scoreStopRound }
+import { isQuizLike } from '../types'
 import type {
   AiVerdict,
+  Card,
   GameType,
+  ImpostorConfig,
+  ImpostorPayload,
+  MoveDoc,
   Player,
+  QuemSouConfig,
+  QuemSouPayload,
   QuizAnswer,
   QuizConfig,
   QuizPayload,
@@ -224,6 +234,34 @@ const playersCol = (code: string) => collection(getDb(), 'rooms', code, 'players
 export function defaultQuizConfig(): QuizConfig {
   return { rounds: 10, seconds: 20, useAI: true, level: 'misto' }
 }
+export function defaultTFConfig(): QuizConfig {
+  return { rounds: 12, seconds: 12, useAI: true, level: 'misto' }
+}
+export function defaultVerseConfig(): QuizConfig {
+  return { rounds: 10, seconds: 20, useAI: false, level: 'misto' }
+}
+export function defaultImpostorConfig(): ImpostorConfig {
+  return { rounds: 5, clueSeconds: 60, voteSeconds: 45, categories: Object.keys(IMPOSTOR_WORDS) }
+}
+export function defaultQuemSouConfig(): QuemSouConfig {
+  return { rounds: 6, seconds: 120 }
+}
+export function defaultConfigFor(type: GameType, stopThemes: string[]) {
+  switch (type) {
+    case 'quiz':
+      return defaultQuizConfig()
+    case 'verdade':
+      return defaultTFConfig()
+    case 'versiculo':
+      return defaultVerseConfig()
+    case 'impostor':
+      return defaultImpostorConfig()
+    case 'quemsou':
+      return defaultQuemSouConfig()
+    default:
+      return defaultStopConfig(stopThemes)
+  }
+}
 export function defaultStopConfig(themes: string[]): StopConfig {
   return { rounds: 5, seconds: 90, votingSeconds: 25, themes, useAI: true }
 }
@@ -234,7 +272,7 @@ function cleanNick(n: string): string {
   return v
 }
 
-export async function createRoom(gameType: GameType, config: QuizConfig | StopConfig, nickname: string): Promise<Session> {
+export async function createRoom(gameType: GameType, config: Room['config'], nickname: string): Promise<Session> {
   const nick = cleanNick(nickname)
   const user = await ensureUser()
   const db = getDb()
@@ -434,24 +472,24 @@ export function watchRoundDoc(code: string, gr: string, cb: (r: RoundDoc) => voi
 // ---------------------------------------------------------------------
 // Ações do anfitrião
 // ---------------------------------------------------------------------
-export async function updateConfig(code: string, config: QuizConfig | StopConfig) {
+export async function updateConfig(code: string, config: Room['config']) {
   await updateDoc(roomRef(code), { config, updatedAt: serverTimestamp() })
 }
 
 /** Começa uma nova partida a partir do lobby. */
-// Perguntas já vistas neste aparelho (para não repetir entre salas diferentes)
-const SEEN_KEY = 'pcd.quiz.seen'
-function seenOnDevice(): string[] {
+// Itens já vistos neste aparelho (para não repetir entre salas diferentes)
+const seenKey = (t: GameType) => (t === 'quiz' ? 'pcd.quiz.seen' : `pcd.${t}.seen`)
+function seenOnDevice(t: GameType): string[] {
   try {
-    return JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]')
+    return JSON.parse(localStorage.getItem(seenKey(t)) ?? '[]')
   } catch {
     return []
   }
 }
-function rememberSeen(ids: string[]) {
+function rememberSeen(t: GameType, ids: string[]) {
   try {
-    const all = [...seenOnDevice().filter((id) => !ids.includes(id)), ...ids].slice(-400)
-    localStorage.setItem(SEEN_KEY, JSON.stringify(all))
+    const all = [...seenOnDevice(t).filter((id) => !ids.includes(id)), ...ids].slice(-400)
+    localStorage.setItem(seenKey(t), JSON.stringify(all))
   } catch {
     /* ignora */
   }
@@ -474,19 +512,27 @@ async function loadBank(code: string): Promise<Record<string, BankQuestion>> {
   }
 }
 
-/** Monta o baralho do quiz: perguntas novas da IA + perguntas do jogo que ainda não saíram. */
-async function buildQuizDeck(room: Room, c: QuizConfig): Promise<{ deck: string[]; used: string[]; rounds: number }> {
-  const level = c.level ?? 'misto'
-  const pool = QUIZ_QUESTIONS.filter((q) => level === 'misto' || q.level === level)
-  const used = new Set([...(c.used ?? []), ...seenOnDevice()])
+/** Itens locais de cada jogo tipo quiz (id + texto, para evitar repetição). */
+function localPool(type: GameType, level: string): { id: string; text: string }[] {
+  if (type === 'verdade') return TF_STATEMENTS.map((t) => ({ id: t.id, text: t.text }))
+  if (type === 'versiculo') return VERSES.map((v) => ({ id: v.id, text: v.start }))
+  return QUIZ_QUESTIONS.filter((q) => level === 'misto' || q.level === level).map((q) => ({ id: q.id, text: q.question }))
+}
 
-  // 1) Perguntas inéditas da IA (até metade+ da partida); se falhar, segue só com as locais
+/** Monta o baralho: itens novos da IA + itens do jogo que ainda não saíram. */
+async function buildQuizDeck(room: Room, c: QuizConfig): Promise<{ deck: string[]; used: string[]; rounds: number }> {
+  const type = room.gameType
+  const level = c.level ?? 'misto'
+  const pool = localPool(type, level)
+  const used = new Set([...(c.used ?? []), ...seenOnDevice(type)])
+
   let fresh: BankQuestion[] = []
-  if (c.useAI) {
+  const aiMode = type === 'quiz' ? 'quiz' : type === 'verdade' ? 'tf' : null
+  if (c.useAI && aiMode) {
     const want = Math.min(15, Math.max(5, Math.ceil(c.rounds * 0.6)))
     const bank = await loadBank(room.code)
-    const avoid = [...Object.values(bank).map((q) => q.question), ...pool.filter((q) => used.has(q.id)).map((q) => q.question)]
-    const gen = await generateQuiz(level, want, avoid)
+    const avoid = [...Object.values(bank).map((q) => q.question), ...pool.filter((q) => used.has(q.id)).map((q) => q.text)]
+    const gen = await generateQuiz(level, want, avoid, aiMode)
     const stamp = Date.now().toString(36)
     fresh = gen.map((q, i) => ({ ...q, id: `ai-${stamp}-${i}`, level }))
     if (fresh.length) {
@@ -496,7 +542,6 @@ async function buildQuizDeck(room: Room, c: QuizConfig): Promise<{ deck: string[
     }
   }
 
-  // 2) Completa com as do jogo que ainda não saíram; se acabarem, recomeça o ciclo
   const unseen = shuffle(pool.filter((q) => !used.has(q.id)).map((q) => q.id))
   const seenAgain = shuffle(pool.filter((q) => used.has(q.id)).map((q) => q.id))
   const localNeeded = Math.max(0, c.rounds - fresh.length)
@@ -504,25 +549,26 @@ async function buildQuizDeck(room: Room, c: QuizConfig): Promise<{ deck: string[
   const deck = shuffle([...fresh.map((q) => q.id), ...local])
   const rounds = Math.min(c.rounds, deck.length)
 
-  // Se o ciclo acabou, zera a lista de usadas da sala
   const cycleDone = unseen.length < localNeeded
   const roomUsed = cycleDone ? local : [...(c.used ?? []), ...local]
-  rememberSeen(local)
+  rememberSeen(type, local)
   return { deck: deck.slice(0, rounds), used: roomUsed.slice(-300), rounds }
 }
 
 /** Começa uma nova partida a partir do lobby. */
 export async function startGame(room: Room) {
   const game = room.game + 1
-  let config: QuizConfig | StopConfig
-  if (room.gameType === 'quiz') {
+  let config: Room['config']
+  if (isQuizLike(room.gameType)) {
     const c = room.config as QuizConfig
     const { deck, used, rounds } = await buildQuizDeck(room, c)
     config = { ...c, rounds, deck, used }
-  } else {
+  } else if (room.gameType === 'stop') {
     const c = room.config as StopConfig
     const rounds = Math.min(c.rounds, STOP_LETTERS.length)
     config = { ...c, rounds, letters: shuffle(STOP_LETTERS).slice(0, rounds) }
+  } else {
+    config = room.config
   }
   const next: Room = { ...room, game, config, currentRound: 0 }
   await updateDoc(roomRef(room.code), { game, config, currentRound: 0, updatedAt: serverTimestamp() })
@@ -536,7 +582,9 @@ export async function startNextRound(room: Room) {
     await updateDoc(roomRef(room.code), { status: 'finished', endsAt: null, updatedAt: serverTimestamp() })
     return
   }
-  if (room.gameType === 'quiz') await startQuizRound(room, round)
+  if (isQuizLike(room.gameType)) await startQuizRound(room, round)
+  else if (room.gameType === 'impostor') await startImpostorRound(room, round)
+  else if (room.gameType === 'quemsou') await startQuemSouRound(room, round)
   else await startStopRound(room, round)
 }
 
@@ -549,32 +597,66 @@ function timing(seconds: number) {
   }
 }
 
+const TF_BY_ID = new Map(TF_STATEMENTS.map((t) => [t.id, t]))
+const VERSES_BY_ID = new Map(VERSES.map((v) => [v.id, v]))
+
 async function startQuizRound(room: Room, round: number) {
   const config = room.config as QuizConfig
-  const qid = config.deck?.[round - 1]
-  const fromAI = !!qid && qid.startsWith('ai-')
-  const aiQ = fromAI ? (await loadBank(room.code))[qid!] : undefined
-  const q: { question: string; options: string[]; reference?: string; id?: string } =
-    aiQ ?? (qid ? QUESTIONS_BY_ID.get(qid) : undefined) ?? QUIZ_QUESTIONS[Math.floor(Math.random() * QUIZ_QUESTIONS.length)]
+  const type = room.gameType
+  const qid = config.deck?.[round - 1] ?? ''
+  const aiQ = qid.startsWith('ai-') ? (await loadBank(room.code))[qid] : undefined
 
-  const order = shuffle(q.options.map((_, i) => i))
-  const options = order.map((i) => q.options[i])
-  const correct = order.indexOf(0)
-
-  let question = q.question
+  let question: string
+  let options: string[]
+  let correct: number
+  let reference = ''
+  let explain = ''
   let reformulated = false
-  if (config.useAI && !aiQ) {
-    const r = await reformulateQuiz(q.question, options, correct)
-    if (r) {
-      question = r
-      reformulated = true
+
+  if (type === 'verdade') {
+    const local = TF_BY_ID.get(qid) ?? TF_STATEMENTS[Math.floor(Math.random() * TF_STATEMENTS.length)]
+    const truth = aiQ ? aiQ.options[0] === 'Verdade' : local.truth
+    question = aiQ ? aiQ.question : local.text
+    explain = aiQ ? aiQ.reference ?? '' : local.explain
+    options = ['Verdade', 'Mentira']
+    correct = truth ? 0 : 1
+  } else if (type === 'versiculo') {
+    const v = VERSES_BY_ID.get(qid) ?? VERSES[Math.floor(Math.random() * VERSES.length)]
+    const all = [v.end, ...v.wrong]
+    const order = shuffle(all.map((_, i) => i))
+    options = order.map((i) => all[i])
+    correct = order.indexOf(0)
+    question = v.start
+    reference = v.ref
+  } else {
+    const q: { question: string; options: string[]; reference?: string } =
+      aiQ ?? QUESTIONS_BY_ID.get(qid) ?? QUIZ_QUESTIONS[Math.floor(Math.random() * QUIZ_QUESTIONS.length)]
+    const order = shuffle(q.options.map((_, i) => i))
+    options = order.map((i) => q.options[i])
+    correct = order.indexOf(0)
+    question = q.question
+    reference = q.reference ?? ''
+    if (config.useAI && !aiQ) {
+      const r = await reformulateQuiz(q.question, options, correct)
+      if (r) {
+        question = r
+        reformulated = true
+      }
     }
   }
 
-  const payload: QuizPayload = { kind: 'quiz', questionId: q.id ?? qid ?? '', question, options, reformulated, reference: q.reference ?? '' }
+  const payload: QuizPayload = {
+    kind: 'quiz',
+    variant: type === 'verdade' ? 'verdade' : type === 'versiculo' ? 'versiculo' : 'quiz',
+    questionId: qid,
+    question,
+    options,
+    reformulated,
+    reference,
+  }
   const gr = `${room.game}:${round}`
   const batch = writeBatch(getDb())
-  batch.set(doc(getDb(), 'rooms', room.code, 'secrets', gr), { correct })
+  batch.set(doc(getDb(), 'rooms', room.code, 'secrets', gr), { correct, explain })
   batch.update(roomRef(room.code), {
     status: 'playing',
     currentRound: round,
@@ -592,6 +674,7 @@ export async function revealQuiz(room: Room) {
   const db = getDb()
   const secret = await getDoc(doc(db, 'rooms', room.code, 'secrets', gr))
   const correct = secret.data()?.correct as number | undefined
+  const explain = (secret.data()?.explain as string | undefined) ?? ''
   const answers = await getDocs(query(collection(db, 'rooms', room.code, 'quizAnswers'), where('gr', '==', gr)))
 
   const start = room.startedAt ?? (room.endsAt ?? serverNow()) - room.durationMs
@@ -610,6 +693,7 @@ export async function revealQuiz(room: Room) {
   batch.update(roomRef(room.code), {
     status: 'reveal',
     'currentPayload.correct': correct ?? -1,
+    'currentPayload.explain': explain,
     endsAt: null,
     updatedAt: serverTimestamp(),
   })
@@ -823,6 +907,223 @@ export async function saveVotes(
     confirmed, // temas em que a pessoa já tocou em "Avaliar"
     updatedAt: serverTimestamp(),
   })
+}
+
+// ---------------------------------------------------------------------
+// Jogadas genéricas e cartas secretas (Impostor, Quem sou eu?)
+// ---------------------------------------------------------------------
+export function watchMoves(code: string, gr: string, cb: (m: MoveDoc[]) => void): Unsubscribe {
+  const q = query(collection(getDb(), 'rooms', code, 'moves'), where('gr', '==', gr))
+  return onSnapshot(q, (qs) => cb(qs.docs.map((d) => ({ id: d.id, playerId: d.data().playerId, data: d.data().data ?? {} }))))
+}
+
+export function watchMyCard(code: string, uid: string, cb: (c: Card | null) => void): Unsubscribe {
+  return onSnapshot(
+    doc(getDb(), 'rooms', code, 'cards', uid),
+    (s) => cb((s.data() as Card | undefined) ?? null),
+    () => cb(null),
+  )
+}
+
+/** Grava (mesclando) a jogada deste jogador na rodada atual. */
+export async function saveMove(room: Room, uid: string, data: Record<string, unknown>) {
+  const gr = roundKey(room)
+  await setDoc(
+    doc(getDb(), 'rooms', room.code, 'moves', `${gr}_${uid}`),
+    { gr, round: room.currentRound, playerId: uid, data, updatedAt: serverTimestamp() },
+    { merge: true },
+  )
+}
+
+function activeNow(players: Player[]) {
+  const now = serverNow()
+  return players.filter((p) => now - p.lastSeen < HOST_TIMEOUT_MS).sort((a, b) => a.joinedAt - b.joinedAt)
+}
+
+async function currentPlayers(code: string): Promise<Player[]> {
+  const snap = await getDocs(playersCol(code))
+  return snap.docs.map((d) => {
+    const v = d.data({ serverTimestamps: 'estimate' })
+    return { id: d.id, nickname: v.nickname, score: v.score ?? 0, joinedAt: ms(v.joinedAt) ?? 0, lastSeen: ms(v.lastSeen) ?? 0, avatar: v.avatar }
+  })
+}
+
+// ----- Impostor -----
+async function startImpostorRound(room: Room, round: number) {
+  const config = room.config as ImpostorConfig
+  const players = activeNow(await currentPlayers(room.code))
+  const cats = config.categories.length ? config.categories : Object.keys(IMPOSTOR_WORDS)
+  const category = cats[Math.floor(Math.random() * cats.length)]
+  const usedKey = 'pcd.impostor.seen'
+  let seen: string[] = []
+  try {
+    seen = JSON.parse(localStorage.getItem(usedKey) ?? '[]')
+  } catch {
+    /* ignora */
+  }
+  const options = IMPOSTOR_WORDS[category].filter((w) => !seen.includes(w))
+  const list = options.length ? options : IMPOSTOR_WORDS[category]
+  const word = list[Math.floor(Math.random() * list.length)]
+  try {
+    localStorage.setItem(usedKey, JSON.stringify([...seen, word].slice(-60)))
+  } catch {
+    /* ignora */
+  }
+  const impostor = players[Math.floor(Math.random() * players.length)]
+  const gr = `${room.game}:${round}`
+  const db = getDb()
+  const batch = writeBatch(db)
+  for (const p of players) {
+    const card: Card = p.id === impostor.id ? { gr, role: 'impostor', category } : { gr, role: 'player', category, word }
+    batch.set(doc(db, 'rooms', room.code, 'cards', p.id), card)
+  }
+  batch.set(doc(db, 'rooms', room.code, 'secrets', gr), { impostorId: impostor.id, word })
+  const payload: ImpostorPayload = { kind: 'impostor', category }
+  batch.update(roomRef(room.code), {
+    status: 'playing',
+    currentRound: round,
+    currentPayload: payload,
+    ...timing(config.clueSeconds),
+    updatedAt: serverTimestamp(),
+  })
+  await batch.commit()
+}
+
+export async function impostorOpenVoting(room: Room) {
+  if (room.status !== 'playing') return
+  const config = room.config as ImpostorConfig
+  await updateDoc(roomRef(room.code), { status: 'voting', ...timing(config.voteSeconds), updatedAt: serverTimestamp() })
+}
+
+/** Conta os votos: se o mais votado for o impostor, a turma vence. */
+export async function impostorFinalize(room: Room) {
+  if (room.status !== 'voting') return
+  const gr = roundKey(room)
+  const db = getDb()
+  const [sec, movesSnap] = await Promise.all([
+    getDoc(doc(db, 'rooms', room.code, 'secrets', gr)),
+    getDocs(query(collection(db, 'rooms', room.code, 'moves'), where('gr', '==', gr))),
+  ])
+  const impostorId = sec.data()?.impostorId as string
+  const word = sec.data()?.word as string
+  const tally = new Map<string, number>()
+  const votes = new Map<string, string>()
+  movesSnap.forEach((d) => {
+    const v = d.data().data?.vote as string | undefined
+    if (v) {
+      votes.set(d.data().playerId, v)
+      tally.set(v, (tally.get(v) ?? 0) + 1)
+    }
+  })
+  const sorted = [...tally.entries()].sort((a, b) => b[1] - a[1])
+  const top = sorted[0]
+  const tie = sorted.length > 1 && sorted[1][1] === top?.[1]
+  const caught = !!top && !tie && top[0] === impostorId
+
+  const players = await currentPlayers(room.code)
+  const batch = writeBatch(db)
+  for (const p of players) {
+    let pts = 0
+    if (p.id === impostorId) pts = caught ? 0 : 300
+    else pts = (caught ? 100 : 0) + (votes.get(p.id) === impostorId ? 50 : 0)
+    if (pts) batch.update(doc(playersCol(room.code), p.id), { score: increment(pts) })
+  }
+  batch.update(roomRef(room.code), {
+    status: 'reveal',
+    'currentPayload.word': word,
+    'currentPayload.impostorId': impostorId,
+    'currentPayload.caught': caught,
+    endsAt: null,
+    updatedAt: serverTimestamp(),
+  })
+  await batch.commit()
+}
+
+// ----- Quem sou eu? -----
+async function startQuemSouRound(room: Room, round: number) {
+  const config = room.config as QuemSouConfig
+  const players = activeNow(await currentPlayers(room.code))
+  const guesser = players[(round - 1) % players.length]
+  const usedKey = 'pcd.quemsou.seen'
+  let seen: string[] = []
+  try {
+    seen = JSON.parse(localStorage.getItem(usedKey) ?? '[]')
+  } catch {
+    /* ignora */
+  }
+  const fresh = CHARACTERS.filter((c) => !seen.includes(c.id))
+  const list = fresh.length ? fresh : CHARACTERS
+  const ch = list[Math.floor(Math.random() * list.length)]
+  try {
+    localStorage.setItem(usedKey, JSON.stringify([...seen, ch.id].slice(-40)))
+  } catch {
+    /* ignora */
+  }
+  const gr = `${room.game}:${round}`
+  const db = getDb()
+  const batch = writeBatch(db)
+  for (const p of players) {
+    const card: Card = p.id === guesser.id ? { gr, role: 'guesser' } : { gr, role: 'helper', character: ch.name, tip: ch.tip }
+    batch.set(doc(db, 'rooms', room.code, 'cards', p.id), card)
+  }
+  batch.set(doc(db, 'rooms', room.code, 'secrets', gr), { characterId: ch.id })
+  const payload: QuemSouPayload = { kind: 'quemsou', guesserId: guesser.id }
+  batch.update(roomRef(room.code), {
+    status: 'playing',
+    currentRound: round,
+    currentPayload: payload,
+    ...timing(config.seconds),
+    updatedAt: serverTimestamp(),
+  })
+  await batch.commit()
+}
+
+/** Confere um palpite contra o nome e apelidos do personagem. */
+export function guessMatches(guess: string, characterId: string): boolean {
+  const ch = CHARACTERS_BY_ID.get(characterId)
+  if (!ch) return false
+  const g = normalize(guess).replace(/[^a-z ]/g, '').trim()
+  if (!g) return false
+  return [normalize(ch.name), ...ch.aliases].some((a) => a === g)
+}
+
+/** Fecha a rodada do Quem sou eu? (acertou, desistiu, errou demais ou acabou o tempo). */
+export async function quemSouFinalize(room: Room, right: boolean) {
+  if (room.status !== 'playing') return
+  const payload = room.currentPayload as QuemSouPayload
+  const gr = roundKey(room)
+  const db = getDb()
+  const sec = await getDoc(doc(db, 'rooms', room.code, 'secrets', gr))
+  const ch = CHARACTERS_BY_ID.get(sec.data()?.characterId as string)
+  const left = Math.max(0, (room.endsAt ?? serverNow()) - serverNow())
+  const points = right ? 300 + Math.round(700 * (left / Math.max(1, room.durationMs))) : 0
+  const batch = writeBatch(db)
+  if (points) batch.update(doc(playersCol(room.code), payload.guesserId), { score: increment(points) })
+  if (right) {
+    // quem respondeu as perguntas também ganha um pouco
+    const movesSnap = await getDocs(query(collection(db, 'rooms', room.code, 'moves'), where('gr', '==', gr)))
+    movesSnap.forEach((d) => {
+      const pid = d.data().playerId as string
+      if (pid !== payload.guesserId && Object.keys(d.data().data?.answers ?? {}).length) {
+        batch.update(doc(playersCol(room.code), pid), { score: increment(50) })
+      }
+    })
+  }
+  batch.update(roomRef(room.code), {
+    status: 'reveal',
+    'currentPayload.character': ch?.name ?? '?',
+    'currentPayload.guessedRight': right,
+    'currentPayload.points': points,
+    endsAt: null,
+    updatedAt: serverTimestamp(),
+  })
+  await batch.commit()
+}
+
+/** Só o anfitrião consegue ler o segredo; usado pelo motor dele. */
+export async function quemSouSecret(room: Room): Promise<string | null> {
+  const s = await getDoc(doc(getDb(), 'rooms', room.code, 'secrets', roundKey(room)))
+  return (s.data()?.characterId as string) ?? null
 }
 
 export function friendlyError(e: unknown): string {

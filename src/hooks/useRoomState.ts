@@ -10,8 +10,11 @@ import {
   watchRoundDoc,
   watchStopAnswers,
   watchStopVotes,
+  watchMoves,
+  watchMyCard,
 } from '../services/gameService'
-import type { Player, QuizAnswer, Room, RoundDoc, Session, StopAnswerDoc, StopVoteDoc } from '../types'
+import { isQuizLike } from '../types'
+import type { Card, MoveDoc, Player, QuizAnswer, Room, RoundDoc, Session, StopAnswerDoc, StopVoteDoc } from '../types'
 
 interface Tagged<T> {
   gr: string
@@ -32,6 +35,8 @@ export interface RoomState {
   stopAnswers: StopAnswerDoc[]
   stopVotes: StopVoteDoc[]
   roundDoc: RoundDoc
+  moves: MoveDoc[]
+  myCard: Card | null
   /** true quando os dados da rodada atual já chegaram do servidor */
   roundReady: boolean
   error: string | null
@@ -48,6 +53,8 @@ export function useRoomState(session: Session): RoomState {
   const [stopAnswersT, setStopAnswers] = useState<Tagged<StopAnswerDoc[]>>(EMPTY)
   const [stopVotesT, setStopVotes] = useState<Tagged<StopVoteDoc[]>>(EMPTY)
   const [roundDocT, setRoundDoc] = useState<Tagged<RoundDoc>>({ gr: '', data: {} })
+  const [movesT, setMoves] = useState<Tagged<MoveDoc[]>>(EMPTY)
+  const [card, setCard] = useState<Card | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine)
 
@@ -75,9 +82,10 @@ export function useRoomState(session: Session): RoomState {
   const gameType = room?.gameType
   useEffect(() => {
     if (!gr || !gameType || gr.endsWith(':0')) return
-    const subs =
-      gameType === 'quiz'
-        ? [watchQuizAnswers(session.code, gr, (data) => setQuizAnswers({ gr, data }))]
+    const subs = isQuizLike(gameType)
+      ? [watchQuizAnswers(session.code, gr, (data) => setQuizAnswers({ gr, data }))]
+      : gameType === 'impostor' || gameType === 'quemsou'
+        ? [watchMoves(session.code, gr, (data) => setMoves({ gr, data }))]
         : [
             watchStopAnswers(session.code, gr, (data) => setStopAnswers({ gr, data })),
             watchStopVotes(session.code, gr, (data) => setStopVotes({ gr, data })),
@@ -85,6 +93,12 @@ export function useRoomState(session: Session): RoomState {
           ]
     return () => subs.forEach((u) => u())
   }, [session.code, gr, gameType])
+
+  // Carta secreta deste jogador (Impostor / Quem sou eu?)
+  useEffect(() => {
+    if (gameType !== 'impostor' && gameType !== 'quemsou') return
+    return watchMyCard(session.code, session.uid, setCard)
+  }, [session.code, session.uid, gameType])
 
   // Presença (heartbeat) + sincronização do relógio + troca de anfitrião
   const latest = useRef({ room, players })
@@ -126,6 +140,8 @@ export function useRoomState(session: Session): RoomState {
   const stopAnswers = stopAnswersT.gr === cur ? stopAnswersT.data : NONE
   const stopVotes = stopVotesT.gr === cur ? stopVotesT.data : NONE
   const roundDoc = roundDocT.gr === cur ? roundDocT.data : NO_ROUND
+  const moves = movesT.gr === cur ? movesT.data : NONE
+  const myCard = card && card.gr === cur ? card : null
   return {
     loading: !roomLoaded,
     room,
@@ -137,7 +153,14 @@ export function useRoomState(session: Session): RoomState {
     stopAnswers,
     stopVotes,
     roundDoc,
-    roundReady: gameType === 'quiz' ? quizAnswersT.gr === cur : stopAnswersT.gr === cur,
+    moves,
+    myCard,
+    roundReady:
+      gameType && isQuizLike(gameType)
+        ? quizAnswersT.gr === cur
+        : gameType === 'impostor' || gameType === 'quemsou'
+          ? movesT.gr === cur
+          : stopAnswersT.gr === cur,
     error,
     online,
   }

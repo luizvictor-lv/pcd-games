@@ -4,7 +4,11 @@ import { ALL_THEMES } from '../data/stopData'
 import { QUIZ_QUESTIONS } from '../data/quizQuestions'
 import { aiAvailable } from '../services/aiService'
 import { friendlyError, inviteLink, startGame, updateConfig } from '../services/gameService'
-import type { QuizConfig, QuizLevel, StopConfig } from '../types'
+import type { ImpostorConfig, QuemSouConfig, QuizConfig, QuizLevel, Room, StopConfig } from '../types'
+import { isQuizLike } from '../types'
+import { GAME_TITLES } from '../data/gameTitles'
+import { IMPOSTOR_WORDS } from '../data/partyData'
+import { VERSES } from '../data/versiculoData'
 
 const LEVELS: { id: QuizLevel; label: string; on: string }[] = [
   { id: 'facil', label: 'Fácil', on: 'bg-mint' },
@@ -21,7 +25,7 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState<'code' | 'link' | null>(null)
 
-  async function save(config: QuizConfig | StopConfig) {
+  async function save(config: Room['config']) {
     try {
       await updateConfig(room.code, config)
     } catch (e) {
@@ -52,7 +56,7 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
   }
 
   const link = inviteLink(room.code)
-  const gameName = room.gameType === 'quiz' ? 'Quiz Bíblico' : 'Stop'
+  const gameName = GAME_TITLES[room.gameType]
   const inviteText = `Bora jogar ${gameName} no PCD Games! Entra na minha sala: ${link}`
 
   async function share() {
@@ -119,6 +123,12 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
 
       {room.gameType === 'quiz' ? (
         <QuizSettings config={room.config as QuizConfig} editable={state.isHost} onChange={save} />
+      ) : room.gameType === 'verdade' || room.gameType === 'versiculo' ? (
+        <QuickSettings type={room.gameType} config={room.config as QuizConfig} editable={state.isHost} onChange={save} />
+      ) : room.gameType === 'impostor' ? (
+        <ImpostorSettings config={room.config as ImpostorConfig} editable={state.isHost} onChange={save} />
+      ) : room.gameType === 'quemsou' ? (
+        <QuemSouSettings config={room.config as QuemSouConfig} editable={state.isHost} onChange={save} />
       ) : (
         <StopSettings config={room.config as StopConfig} editable={state.isHost} onChange={save} />
       )}
@@ -127,10 +137,14 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
 
       {state.isHost ? (
         <div className="flex flex-col gap-2">
-          <Button onClick={start} loading={busy} className="text-lg">
-            {busy && room.gameType === 'quiz' ? 'Preparando as perguntas…' : 'Começar partida'}
+          <Button onClick={start} loading={busy} disabled={room.gameType === 'impostor' && state.players.length < 3} className="text-lg">
+            {busy && isQuizLike(room.gameType) ? 'Preparando as perguntas…' : 'Começar partida'}
           </Button>
-          {state.players.length < 2 && (
+          {room.gameType === 'impostor' && state.players.length < 3 ? (
+            <p className="text-center text-sm font-medium text-paper/80">O Impostor precisa de pelo menos 3 pessoas (melhor com 4 ou mais).</p>
+          ) : room.gameType === 'quemsou' && state.players.length < 2 ? (
+            <p className="text-center text-sm font-medium text-paper/80">O Quem sou eu? precisa de pelo menos 2 pessoas.</p>
+          ) : state.players.length < 2 && (
             <p className="text-center text-sm font-medium text-paper/80">Dá para começar sozinho e testar, mas a graça é com 2 ou mais.</p>
           )}
         </div>
@@ -180,6 +194,92 @@ function QuizSettings({
           onChange={(useAI) => onChange({ ...config, useAI })}
         />
       )}
+    </Card>
+  )
+}
+
+function QuickSettings({
+  type,
+  config,
+  editable,
+  onChange,
+}: {
+  type: 'verdade' | 'versiculo'
+  config: QuizConfig
+  editable: boolean
+  onChange: (c: QuizConfig) => void
+}) {
+  const max = type === 'verdade' ? 30 : Math.min(30, VERSES.length)
+  return (
+    <Card className="flex flex-col gap-4">
+      <h3 className="text-lg font-extrabold">Regras</h3>
+      <Stepper label={type === 'verdade' ? 'Frases' : 'Versículos'} value={Math.min(config.rounds, max)} min={3} max={max} disabled={!editable} onChange={(rounds) => onChange({ ...config, rounds })} />
+      <Stepper label="Tempo para responder" value={config.seconds} min={5} max={40} step={5} suffix="s" disabled={!editable} onChange={(seconds) => onChange({ ...config, seconds })} />
+      {type === 'verdade' && aiAvailable && (
+        <Toggle
+          label="Frases novas a cada partida"
+          hint="Além das frases do jogo, cria frases inéditas."
+          checked={config.useAI}
+          disabled={!editable}
+          onChange={(useAI) => onChange({ ...config, useAI })}
+        />
+      )}
+    </Card>
+  )
+}
+
+function ImpostorSettings({
+  config,
+  editable,
+  onChange,
+}: {
+  config: ImpostorConfig
+  editable: boolean
+  onChange: (c: ImpostorConfig) => void
+}) {
+  const all = Object.keys(IMPOSTOR_WORDS)
+  function toggle(c: string) {
+    if (!editable) return
+    const has = config.categories.includes(c)
+    if (has && config.categories.length <= 1) return
+    onChange({ ...config, categories: has ? config.categories.filter((x) => x !== c) : [...config.categories, c] })
+  }
+  return (
+    <Card className="flex flex-col gap-4">
+      <h3 className="text-lg font-extrabold">Regras do Impostor</h3>
+      <p className="text-sm text-soft">Todo mundo recebe a mesma palavra, menos o impostor. Cada um dá uma dica e depois a turma vota em quem acha que é o impostor.</p>
+      <Stepper label="Rodadas" value={config.rounds} min={1} max={15} disabled={!editable} onChange={(rounds) => onChange({ ...config, rounds })} />
+      <Stepper label="Tempo para a dica" value={config.clueSeconds} min={20} max={180} step={10} suffix="s" disabled={!editable} onChange={(clueSeconds) => onChange({ ...config, clueSeconds })} />
+      <Stepper label="Tempo de votação" value={config.voteSeconds} min={20} max={180} step={10} suffix="s" disabled={!editable} onChange={(voteSeconds) => onChange({ ...config, voteSeconds })} />
+      <div>
+        <p className="mb-2 font-semibold">Temas das palavras</p>
+        <div className="flex flex-wrap gap-2">
+          {all.map((c) => (
+            <button key={c} onClick={() => toggle(c)} disabled={!editable} className={`chip transition ${config.categories.includes(c) ? 'bg-ink text-paper' : 'border-dashed bg-paper text-soft'}`}>
+              {c}
+            </button>
+          ))}
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+function QuemSouSettings({
+  config,
+  editable,
+  onChange,
+}: {
+  config: QuemSouConfig
+  editable: boolean
+  onChange: (c: QuemSouConfig) => void
+}) {
+  return (
+    <Card className="flex flex-col gap-4">
+      <h3 className="text-lg font-extrabold">Regras do Quem sou eu?</h3>
+      <p className="text-sm text-soft">A cada rodada uma pessoa adivinha. Todo mundo vê o personagem, menos ela, que faz perguntas de sim ou não até descobrir.</p>
+      <Stepper label="Rodadas" value={config.rounds} min={1} max={20} disabled={!editable} onChange={(rounds) => onChange({ ...config, rounds })} />
+      <Stepper label="Tempo por rodada" value={config.seconds} min={60} max={300} step={30} suffix="s" disabled={!editable} onChange={(seconds) => onChange({ ...config, seconds })} />
     </Card>
   )
 }
