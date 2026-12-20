@@ -9,6 +9,9 @@ import { getIdToken } from './firebase'
 const AI_URL = (import.meta.env.VITE_AI_URL as string | undefined)?.replace(/\/$/, '')
 export const voiceAvailable = Boolean(AI_URL) && typeof RTCPeerConnection !== 'undefined'
 
+/** Modo de teste (?voicetest=1): som sintético no lugar do microfone e escuta do próprio áudio pelo servidor. */
+export const voiceTest = typeof location !== 'undefined' && new URLSearchParams(location.search).has('voicetest')
+
 export interface VoicePeer {
   id: string // uid do jogador
   sessionId: string
@@ -87,9 +90,19 @@ export class VoiceCall {
   async start(): Promise<string> {
     this.ctx = new AudioContext()
     void this.ctx.resume()
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    })
+    if (voiceTest) {
+      const osc = this.ctx.createOscillator()
+      const gain = this.ctx.createGain()
+      gain.gain.value = 0.3
+      const dest = this.ctx.createMediaStreamDestination()
+      osc.connect(gain).connect(dest)
+      osc.start()
+      this.stream = dest.stream
+    } else {
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      })
+    }
     const track = this.stream.getAudioTracks()[0]
     this.localAnalyser = this.makeAnalyser(this.stream) ?? null
 
@@ -144,7 +157,9 @@ export class VoiceCall {
 
   /** Atualiza quem está na call (vindo do Firestore). */
   sync(peers: VoicePeer[]) {
-    this.wanted = peers.filter((p) => p.id !== this.uid)
+    this.wanted = voiceTest
+      ? peers.map((p) => (p.id === this.uid ? { ...p, id: `${p.id}#eco` } : p))
+      : peers.filter((p) => p.id !== this.uid)
     this.enqueue(() => this.reconcile())
   }
 

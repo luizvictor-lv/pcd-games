@@ -1,6 +1,7 @@
 import type { VoiceApi } from '../hooks/useVoice'
 import type { Player } from '../types'
 import { Spinner } from './ui'
+import { voiceTest } from '../lib/voice'
 
 /** Faixa da call de voz da sala: entrar, microfone, quem está falando. */
 export function VoiceBar({ voice, players, uid }: { voice: VoiceApi; players: Player[]; uid: string }) {
@@ -61,6 +62,11 @@ export function VoiceBar({ voice, players, uid }: { voice: VoiceApi; players: Pl
           </button>
         )}
       </div>
+      {voiceTest && voice.inCall && (
+        <p className="text-sm font-semibold text-sun" data-testid="voice-debug">
+          Teste: recebendo {voice.speaking.has(`${uid}#eco`) ? 'áudio de volta ✅' : 'nada ainda'}
+        </p>
+      )}
       {voice.error && (
         <button onClick={voice.clearError} className="text-left text-sm font-semibold text-sun">
           {voice.error} (toque para fechar)
