@@ -10,5 +10,7 @@ GEMINI_MODEL = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash-lit
 CLAUDE_MODEL = "claude-haiku-5-5"
 # App de áudio (Cloudflare Realtime). A chave fica como Secret: CALLS_APP_SECRET
 CALLS_APP_ID = "913fb50c063ae2697ccdb71cc25d7892"
+# TURN (o token fica como Secret: TURN_KEY_TOKEN)
+TURN_KEY_ID = "dc202f9f477d25f2eb6d0879ebc4291d"
 
 # A chave NÃO fica aqui. Rode:  npx wrangler secret put GEMINI_API_KEY

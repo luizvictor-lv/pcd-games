@@ -13,6 +13,8 @@ interface Env {
   CLAUDE_MODEL?: string
   CALLS_APP_ID?: string // Cloudflare Realtime (áudio das salas)
   CALLS_APP_SECRET?: string
+  TURN_KEY_ID?: string // TURN (caminho reserva quando a rede bloqueia UDP)
+  TURN_KEY_TOKEN?: string
 }
 
 // ---------------------------------------------------------------------
@@ -393,6 +395,20 @@ async function calls(env: Env, body: Record<string, unknown>): Promise<Response>
   const sid = String(body.sessionId ?? '')
   const payload = body.body && typeof body.body === 'object' ? JSON.stringify(body.body) : undefined
   if (payload && payload.length > 60000) return json({ ok: false, error: 'pedido grande demais' }, 400)
+  if (op === 'ice') {
+    const base = [{ urls: 'stun:stun.cloudflare.com:3478' }]
+    if (!env.TURN_KEY_ID || !env.TURN_KEY_TOKEN) return json({ iceServers: base })
+    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.TURN_KEY_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ttl: 86400 }),
+    })
+    if (!r.ok) {
+      console.log('turn erro', r.status, (await r.text()).slice(0, 200))
+      return json({ iceServers: base })
+    }
+    return json(await r.json())
+  }
   let method = 'POST'
   let path = ''
   if (op === 'new_session') path = '/sessions/new'

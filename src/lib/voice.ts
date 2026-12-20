@@ -106,7 +106,14 @@ export class VoiceCall {
     const track = this.stream.getAudioTracks()[0]
     this.localAnalyser = this.makeAnalyser(this.stream) ?? null
 
-    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }], bundlePolicy: 'max-bundle' })
+    let iceServers: RTCIceServer[] = [{ urls: 'stun:stun.cloudflare.com:3478' }]
+    try {
+      const r = await sfu<{ iceServers?: RTCIceServer[] | RTCIceServer }>('ice')
+      if (r.iceServers) iceServers = Array.isArray(r.iceServers) ? r.iceServers : [r.iceServers]
+    } catch {
+      /* segue só com STUN */
+    }
+    const pc = new RTCPeerConnection({ iceServers, bundlePolicy: 'max-bundle' })
     this.pc = pc
     pc.ontrack = (e) => {
       const mid = e.transceiver.mid ?? ''
