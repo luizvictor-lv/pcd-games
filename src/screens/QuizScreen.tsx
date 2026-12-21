@@ -3,7 +3,7 @@ import { Card, ErrorBanner, Spinner, TimerBar } from '../components/ui'
 import { Scoreboard } from '../components/Scoreboard'
 import { ReadyBar } from '../components/ReadyBar'
 import { useNow } from '../hooks/useNow'
-import { friendlyError, roundKey, submitQuizAnswer } from '../services/gameService'
+import { friendlyError, reportQuestion, roundKey, submitQuizAnswer } from '../services/gameService'
 import { tap } from '../lib/haptics'
 import { sfx } from '../lib/sound'
 import { useCountdownTicks } from '../hooks/useCountdownTicks'
@@ -20,13 +20,26 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
   const [picked, setPicked] = useState<number | null>(null)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [report, setReport] = useState<'idle' | 'confirm' | 'sending' | 'done'>('idle')
   const gr = roundKey(room)
 
   // Zera a escolha a cada pergunta
   useEffect(() => {
     setPicked(null)
     setError(null)
+    setReport('idle')
   }, [gr])
+
+  async function sendReport() {
+    setReport('sending')
+    try {
+      await reportQuestion(room, uid)
+      setReport('done')
+    } catch (e) {
+      setReport('confirm')
+      setError(friendlyError(e))
+    }
+  }
 
   const myAnswer = state.quizAnswers.find((a) => a.playerId === uid)
   const chosen = myAnswer?.selectedOption ?? picked
@@ -77,7 +90,10 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
   const answeredCount = state.quizAnswers.length
 
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      className={`mx-auto flex w-full flex-col gap-4 ${reveal ? 'max-w-3xl lg:grid lg:max-w-none lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-8' : 'max-w-3xl'}`}
+    >
+      <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <span className="font-semibold text-paper/85">
           {payload.variant === 'verdade' ? 'Frase' : payload.variant === 'versiculo' ? 'Versículo' : 'Pergunta'} {room.currentRound} de {room.config.rounds}
@@ -92,17 +108,46 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
           <TimerBar endsAt={room.endsAt} durationMs={room.durationMs} now={now} />
         ))}
 
-      <div className="card animate-pop p-5" key={gr}>
+      <div className="card animate-pop p-5 md:p-7" key={gr}>
         {payload.variant === 'verdade' && <p className="mb-1 text-sm font-semibold text-soft">Está na Bíblia?</p>}
         {payload.variant === 'versiculo' && <p className="mb-1 text-sm font-semibold text-soft">Complete o versículo</p>}
-        <h2 className="text-2xl leading-tight font-extrabold text-balance">
+        <h2 className="text-2xl leading-tight font-extrabold text-balance md:text-3xl lg:text-4xl">
           {payload.variant === 'versiculo' ? `“${payload.question} …”` : payload.question}
         </h2>
-        {reveal && payload.reference && <p className="mt-2 font-medium text-soft">📜 {payload.reference}</p>}
-        {reveal && payload.explain && <p className="mt-2 font-medium text-soft">💡 {payload.explain}</p>}
+        {reveal && (payload.reference || payload.explain) && (
+          <div className="animate-pop mt-3 flex flex-col gap-1.5 rounded-xl bg-paper-2 px-3 py-2.5">
+            {payload.reference && (
+              <p className="font-bold">
+                📖 Está em <span className="whitespace-nowrap">{payload.reference}</span>
+              </p>
+            )}
+            {payload.explain && <p className="font-medium text-soft">💡 {payload.explain}</p>}
+          </div>
+        )}
+        {reveal && (
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-2 text-sm">
+            {report === 'idle' && (
+              <button onClick={() => setReport('confirm')} className="font-semibold text-soft underline underline-offset-2">
+                ⚠️ Viu algum erro nesta pergunta?
+              </button>
+            )}
+            {(report === 'confirm' || report === 'sending') && (
+              <>
+                <span className="font-semibold">Tirar esta pergunta do jogo?</span>
+                <button onClick={sendReport} disabled={report === 'sending'} className="chip bg-coral text-paper disabled:opacity-60">
+                  {report === 'sending' ? 'Enviando…' : 'Sim, tem erro'}
+                </button>
+                <button onClick={() => setReport('idle')} className="chip bg-paper">
+                  Não
+                </button>
+              </>
+            )}
+            {report === 'done' && <span className="font-semibold text-[#138a4b]">Obrigado! Ela não volta mais. ✓</span>}
+          </div>
+        )}
       </div>
 
-      <div className={`flex flex-col gap-3 transition-opacity duration-300 ${waiting ? 'pointer-events-none opacity-40' : ''}`} aria-busy={waiting}>
+      <div className={`grid gap-3 md:grid-cols-2 transition-opacity duration-300 ${waiting ? 'pointer-events-none opacity-40' : ''}`} aria-busy={waiting}>
         {payload.options.map((opt, i) => {
           const isChosen = chosen === i
           const isRight = reveal && correct === i
@@ -114,7 +159,7 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
               key={i}
               onClick={() => answer(i)}
               disabled={chosen != null || reveal || timeUp || waiting}
-              className={`btn !justify-start !min-h-16 gap-3 text-left text-lg disabled:!opacity-100 ${bg} ${dim ? '!opacity-45' : ''}`}
+              className={`btn !justify-start !min-h-16 gap-3 text-left text-lg md:!min-h-20 md:text-xl disabled:!opacity-100 ${bg} ${dim ? '!opacity-45' : ''}`}
             >
               <span
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-[2.5px] border-ink font-extrabold text-ink ${payload.variant === 'verdade' ? (i === 0 ? 'bg-mint' : 'bg-coral') : BADGES[i % 4]}`}
@@ -137,9 +182,10 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
           {answeredCount} de {state.players.length} já responderam
         </p>
       )}
+      </div>
 
       {reveal && (
-        <>
+        <div className="flex flex-col gap-4 lg:sticky lg:top-4">
           <div className={`card p-4 text-center ${myAnswer?.isCorrect ? '!bg-mint' : ''}`}>
             {myAnswer?.isCorrect ? (
               <p className="text-2xl font-extrabold">Acertou! +{myAnswer.points} pontos</p>
@@ -154,7 +200,7 @@ export function QuizScreen({ state, uid }: { state: RoomState; uid: string }) {
             <Scoreboard players={state.players} meId={uid} hostUid={room.hostUid} deltas={deltas} limit={8} />
           </Card>
           <ReadyBar state={state} uid={uid} />
-        </>
+        </div>
       )}
     </div>
   )

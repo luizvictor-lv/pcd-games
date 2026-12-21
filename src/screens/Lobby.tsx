@@ -7,6 +7,7 @@ import { friendlyError, inviteLink, prefetchQuiz, startGame, updateConfig } from
 import type { ImpostorConfig, QuemSouConfig, TeclaConfig, QuizConfig, QuizLevel, Room, StopConfig } from '../types'
 import { isQuizLike } from '../types'
 import { GAME_TITLES } from '../data/gameTitles'
+import { NightBoard } from '../components/NightBoard'
 import { IMPOSTOR_WORDS } from '../data/partyData'
 import { VERSES } from '../data/versiculoData'
 
@@ -87,7 +88,8 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
+      <div className="flex flex-col gap-5">
       <section className="flex flex-col items-center gap-3 pt-2 text-center">
         <p className="font-semibold text-paper/85">Mande o link ou o código para a galera entrar</p>
         <button onClick={copy} className="flex gap-1.5 active:scale-95" aria-label={`Copiar código ${room.code}`}>
@@ -100,7 +102,7 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
         <p className="text-sm font-semibold text-paper/75">
           {copied === 'code' ? 'Código copiado ✓' : copied === 'link' ? 'Link copiado ✓' : 'Toque no código para copiar'}
         </p>
-        <div className="grid w-full grid-cols-2 gap-2">
+        <div className="grid w-full max-w-md grid-cols-2 gap-2">
           <a
             href={`https://wa.me/?text=${encodeURIComponent(inviteText)}`}
             target="_blank"
@@ -130,6 +132,11 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
         </ul>
       </Card>
 
+      {/* Entre partidas: soma de tudo o que já foi jogado nesta sala */}
+      {room.game > 0 && <NightBoard players={state.players} meId={uid} games={room.game} includeCurrent={false} />}
+      </div>
+
+      <div className="flex flex-col gap-5 lg:sticky lg:top-4">
       {room.gameType === 'quiz' ? (
         <QuizSettings config={room.config as QuizConfig} editable={state.isHost} onChange={save} />
       ) : room.gameType === 'verdade' || room.gameType === 'versiculo' ? (
@@ -162,6 +169,7 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
       ) : (
         <p className="py-3 text-center font-semibold text-paper/85">Esperando o anfitrião começar…</p>
       )}
+      </div>
     </div>
   )
 }

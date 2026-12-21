@@ -114,3 +114,17 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .podium-grow, .podium-pop, .podium-crown { animation: none; }
 }
+
+/* Reações: sobem balançando e somem */
+@keyframes reaction-float {
+  0% { transform: translate(-50%, 20px) scale(.5); opacity: 0 }
+  12% { transform: translate(-50%, 0) scale(1.15); opacity: 1 }
+  40% { transform: translate(calc(-50% - 10px), -90px) scale(1) }
+  70% { transform: translate(calc(-50% + 10px), -190px); opacity: 1 }
+  100% { transform: translate(-50%, -280px); opacity: 0 }
+}
+.reaction-float { animation: reaction-float 2.6s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  @keyframes reaction-fade { 0%, 100% { opacity: 0 } 15%, 80% { opacity: 1 } }
+  .reaction-float { transform: translateX(-50%); animation: reaction-fade 2.6s both; }
+}

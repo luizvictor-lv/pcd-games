@@ -13,6 +13,7 @@ import { ImpostorScreen } from './ImpostorScreen'
 import { QuemSouScreen } from './QuemSouScreen'
 import { TeclaScreen } from './TeclaScreen'
 import { VoiceBar } from '../components/VoiceBar'
+import { ReactionButton, ReactionLayer, useReactions } from '../components/Reactions'
 import { useVoice } from '../hooks/useVoice'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { useSeatMerge } from '../hooks/useSeatMerge'
@@ -27,6 +28,7 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
   // Tela sempre acesa enquanto estiver na sala (o celular do anfitrião apagando trava a partida)
   useWakeLock(!!state.room && state.room.status !== 'finished')
   useSeatMerge(state)
+  const reactions = useReactions(session.code, session.uid, state.players)
   const [confirmLeave, setConfirmLeave] = useState(false)
   const [muted, setMutedState] = useState(isMuted())
   useEffect(() => {
@@ -106,16 +108,20 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
   const title = GAME_TITLES[r.gameType] ?? 'PCD Games'
 
   return (
-    <div className="safe-top safe-bottom mx-auto flex min-h-svh w-full max-w-md flex-col gap-4 px-5">
-      <header className="flex items-center gap-3 pt-2">
-        <Logo size="sm" />
-        <div className="min-w-0 flex-1 pl-1">
+    <div className="safe-top safe-bottom mx-auto flex min-h-svh w-full max-w-md flex-col gap-4 px-4 sm:max-w-2xl sm:px-6 lg:max-w-6xl lg:px-8">
+      <ReactionLayer floating={reactions.floating} />
+      <header className="flex items-center gap-2 pt-2 sm:gap-3">
+        <span className="hidden min-[380px]:inline-flex">
+          <Logo size="sm" />
+        </span>
+        <div className="min-w-0 flex-1 sm:pl-1">
           <p className="truncate text-lg leading-tight font-extrabold">{title}</p>
           <p className="truncate text-sm font-medium text-paper/80">
             Sala {r.code}, {state.players.length} {state.players.length === 1 ? 'pessoa' : 'pessoas'}
             {state.isHost ? ', você comanda 👑' : ''}
           </p>
         </div>
+        <ReactionButton onSend={reactions.send} />
         <button
           onClick={() => setMuted(!muted)}
           className="flex h-9 w-9 items-center justify-center rounded-lg border-2 border-paper/60 text-lg"
@@ -129,7 +135,9 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
         </button>
       </header>
 
-      <VoiceBar voice={voice} players={state.players} uid={session.uid} />
+      <div className="mx-auto w-full max-w-3xl">
+        <VoiceBar voice={voice} players={state.players} uid={session.uid} />
+      </div>
 
       {!state.online && <ErrorBanner message="Sem internet. O jogo continua assim que a conexão voltar." />}
       {state.error && <ErrorBanner message={state.error} />}
@@ -137,22 +145,27 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
       <main className="flex-1 pb-4">
         {r.status === 'lobby' && <Lobby state={state} uid={session.uid} />}
         {r.status === 'finished' && <FinalScreen state={state} uid={session.uid} onLeave={leave} />}
-        {r.status !== 'lobby' && r.status !== 'finished' &&
-          (isQuizLike(r.gameType) ? (
-            <QuizScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
-          ) : r.gameType === 'impostor' ? (
-            <ImpostorScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
-          ) : r.gameType === 'tecla' ? (
-            <TeclaScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
-          ) : r.gameType === 'quemsou' ? (
-            <QuemSouScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
-          ) : (
-            <StopScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
-          ))}
+        {r.status !== 'lobby' && r.status !== 'finished' && isQuizLike(r.gameType) && (
+          <QuizScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
+        )}
+        {r.status !== 'lobby' && r.status !== 'finished' && !isQuizLike(r.gameType) && (
+          // Jogos de festa: coluna confortável para ler e digitar, centralizada nas telas grandes
+          <div className="mx-auto w-full max-w-2xl">
+            {r.gameType === 'impostor' ? (
+              <ImpostorScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
+            ) : r.gameType === 'tecla' ? (
+              <TeclaScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
+            ) : r.gameType === 'quemsou' ? (
+              <QuemSouScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
+            ) : (
+              <StopScreen key={`${r.game}:${r.currentRound}`} state={state} uid={session.uid} />
+            )}
+          </div>
+        )}
       </main>
 
       {confirmLeave && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/60 p-4" onClick={() => setConfirmLeave(false)}>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/60 p-4 sm:items-center" onClick={() => setConfirmLeave(false)}>
           <div className="card safe-bottom animate-pop w-full max-w-md p-5" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-xl font-extrabold">Sair da sala?</h3>
             <p className="mt-1 text-soft">

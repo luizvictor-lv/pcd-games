@@ -155,6 +155,8 @@ export interface Player {
   lastSeen: number
   avatar?: string
   readyFor?: string // rodada (gr) para a qual tocou "Estou pronto"
+  night?: number // pontos das partidas anteriores nesta sala (placar da noite)
+  wins?: number // partidas vencidas nesta sala
 }
 
 export interface QuizAnswer {

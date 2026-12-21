@@ -18,6 +18,18 @@ service cloud.firestore {
     }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
+    // Perguntas marcadas como erradas: não saem mais em nenhuma sala
+    match /flags/{fid} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['type', 'qid', 'text', 'by', 'at'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time
+        && request.resource.data.type is string
+        && request.resource.data.qid is string && request.resource.data.qid.size() <= 60
+        && request.resource.data.text is string && request.resource.data.text.size() <= 500;
+    }
+
     match /rooms/{code} {
       allow read: if signedIn();
 
@@ -127,6 +139,19 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['sessionId', 'trackName', 'muted', 'updatedAt'])
           && request.resource.data.sessionId is string
           && request.resource.data.sessionId.size() <= 80;
+        allow delete: if pid == request.auth.uid || isHost(code);
+      }
+
+      // Reações rápidas: cada jogador tem um documento e sobrescreve a cada emoji
+      match /reactions/{pid} {
+        allow read: if signedIn();
+        allow create, update: if isMember(code)
+          && pid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['emoji', 'n', 'at'])
+          && request.resource.data.emoji is string
+          && request.resource.data.emoji.size() <= 8
+          && request.resource.data.n is int
+          && request.resource.data.at == request.time;
         allow delete: if pid == request.auth.uid || isHost(code);
       }
 

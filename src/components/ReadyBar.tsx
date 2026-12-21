@@ -40,7 +40,7 @@ export function ReadyBar({ state, uid }: { state: RoomState; uid: string }) {
   }
 
   return (
-    <div className="safe-bottom sticky bottom-0 -mx-5 flex flex-col gap-2 px-5 pt-3" style={{ background: 'linear-gradient(transparent, var(--color-board) 30%)' }}>
+    <div className="safe-bottom sticky bottom-0 -mx-4 flex flex-col gap-2 px-4 pt-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0" style={{ background: 'linear-gradient(transparent, var(--color-board) 30%)' }}>
       <Button onClick={imReady} className={meReady ? '!bg-mint' : 'animate-ready'}>
         {meReady ? `Pronto ✓  (${ready.length} de ${active.length})` : isLast ? 'Estou pronto para o resultado' : 'Estou pronto'}
       </Button>

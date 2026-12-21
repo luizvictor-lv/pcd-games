@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button, Card, ErrorBanner } from '../components/ui'
 import { Scoreboard } from '../components/Scoreboard'
 import { Confetti } from '../components/Confetti'
+import { NightBoard } from '../components/NightBoard'
 import { friendlyError, resetRoom } from '../services/gameService'
 import { sfx } from '../lib/sound'
 import type { RoomState } from '../hooks/useRoomState'
@@ -41,18 +42,19 @@ export function FinalScreen({ state, uid, onLeave }: { state: RoomState; uid: st
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-10">
       {celebrate && <Confetti />}
-      <h2 className="pt-2 text-center text-3xl font-extrabold">
+      <div className="flex flex-col gap-5">
+      <h2 className="pt-2 text-center text-3xl font-extrabold md:text-4xl">
         {celebrate && winner ? (winner.id === uid ? 'Você venceu! 🎉' : `${winner.nickname} venceu!`) : 'Fim de jogo!'}
       </h2>
 
-      <div className="flex items-end justify-center gap-2 pt-4">
+      <div className="flex items-end justify-center gap-2 pt-4 md:gap-4">
         {SLOTS.map((slot) => {
           const p = ranked[slot.place - 1]
-          if (!p) return <div key={slot.place} className="w-1/3 max-w-28" />
+          if (!p) return <div key={slot.place} className="w-1/3 max-w-28 md:max-w-36" />
           return (
-            <div key={p.id} className="flex w-1/3 max-w-28 flex-col items-center gap-1">
+            <div key={p.id} className="flex w-1/3 max-w-28 flex-col items-center gap-1 md:max-w-36">
               <div className="podium-pop flex flex-col items-center gap-1" style={{ animationDelay: `${slot.delay + 350}ms` }}>
                 {slot.place === 1 && <span className="podium-crown text-3xl" style={{ animationDelay: '1500ms' }}>👑</span>}
                 <span className={`flex items-center justify-center rounded-full border-[3px] border-ink bg-paper ${slot.size} ${p.id === uid ? 'ring-4 ring-sun' : ''}`}>
@@ -72,11 +74,18 @@ export function FinalScreen({ state, uid, onLeave }: { state: RoomState; uid: st
         })}
       </div>
 
+      </div>
+
+      <div className="flex flex-col gap-5 lg:pt-4">
       {ranked.length > 3 && (
         <Card>
+          <h3 className="mb-3 text-lg font-extrabold">Esta partida</h3>
           <Scoreboard players={state.players} meId={uid} hostUid={room.hostUid} />
         </Card>
       )}
+
+      {/* A partir da 2ª partida na sala, mostra quem lidera a noite */}
+      {room.game >= 2 && celebrate && <NightBoard players={state.players} meId={uid} games={room.game} includeCurrent final />}
 
       <ErrorBanner message={error} onClose={() => setError(null)} />
       {state.isHost ? (
@@ -89,6 +98,7 @@ export function FinalScreen({ state, uid, onLeave }: { state: RoomState; uid: st
       <Button variant="secondary" onClick={onLeave}>
         Sair da sala
       </Button>
+      </div>
     </div>
   )
 }

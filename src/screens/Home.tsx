@@ -62,15 +62,15 @@ export function Home({ onEnter, initialCode }: { onEnter: (s: Session) => void; 
   }
 
   return (
-    <div className="safe-top safe-bottom mx-auto flex min-h-svh w-full max-w-md flex-col gap-6 px-5">
+    <div className="safe-top safe-bottom mx-auto flex min-h-svh w-full max-w-md flex-col gap-6 px-4 sm:px-6 md:max-w-3xl md:pb-10">
       <header className="flex flex-col items-center gap-4 pt-8 text-center">
         <Logo />
-        <p className="max-w-64 text-lg font-medium text-paper/85">Jogos bíblicos e de festa para jogar com a galera, cada um no seu celular.</p>
+        <p className="max-w-64 text-lg font-medium text-paper/85 md:max-w-md md:text-xl">Jogos bíblicos e de festa para jogar com a galera, cada um no seu celular.</p>
       </header>
 
       {!firebaseConfigured && <ErrorBanner message="Firebase não configurado. Preencha o arquivo .env e gere o app de novo." />}
 
-      <div className="card flex flex-col gap-4 p-4">
+      <div className="card flex flex-col gap-4 p-4 md:p-6">
         <div>
           <label htmlFor="nick" className="mb-1.5 block font-bold">
             Como te chamam?
@@ -122,7 +122,7 @@ export function Home({ onEnter, initialCode }: { onEnter: (s: Session) => void; 
           </p>
         )}
 
-        <div className="grid grid-cols-2 gap-1 rounded-xl border-[2.5px] border-ink bg-paper-2 p-1" role="tablist">
+        <div className="grid grid-cols-2 gap-1 rounded-xl border-[2.5px] border-ink bg-paper-2 p-1 md:mx-auto md:w-full md:max-w-md" role="tablist">
           {(['create', 'join'] as const).map((m) => (
             <button
               key={m}
@@ -137,7 +137,7 @@ export function Home({ onEnter, initialCode }: { onEnter: (s: Session) => void; 
         </div>
 
         {mode === 'create' ? (
-          <div className="flex flex-col gap-3">
+          <div className="grid gap-3 md:grid-cols-2">
             {GAMES.map((g) => (
               <GameCard
                 key={g.type}
@@ -150,10 +150,10 @@ export function Home({ onEnter, initialCode }: { onEnter: (s: Session) => void; 
                 onClick={() => create(g.type)}
               />
             ))}
-            {!nickname.trim() && <p className="text-center text-sm text-soft">Escreva seu apelido para escolher um jogo.</p>}
+            {!nickname.trim() && <p className="text-center text-sm text-soft md:col-span-2">Escreva seu apelido para escolher um jogo.</p>}
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 md:mx-auto md:w-full md:max-w-md">
             <input
               aria-label="Código da sala"
               value={code}
@@ -189,7 +189,7 @@ function GameCard(props: {
     <button
       onClick={props.onClick}
       disabled={props.disabled}
-      className="btn btn-paper !justify-start gap-3 !p-3 text-left disabled:!opacity-50"
+      className="btn btn-paper h-full !justify-start gap-3 !p-3 text-left disabled:!opacity-50"
     >
       <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border-[2.5px] border-ink text-3xl ${props.color}`}>
         {props.emoji}

@@ -379,8 +379,10 @@ export async function mergeReturningSeats(code: string, players: Player[]): Prom
     const newest = [...list].sort((a, b) => b.joinedAt - a.joinedAt)[0]
     const old = list.filter((p) => p.id !== newest.id && now - p.lastSeen >= RECLAIM_AFTER_MS)
     if (!old.length) continue
-    const bonus = old.reduce((sum, p) => sum + (p.score || 0), 0)
-    if (bonus) batch.update(doc(playersCol(code), newest.id), { score: increment(bonus) })
+    const sum = (k: 'score' | 'night' | 'wins') => old.reduce((t, p) => t + (p[k] || 0), 0)
+    const carry: Record<string, unknown> = {}
+    for (const k of ['score', 'night', 'wins'] as const) if (sum(k)) carry[k] = increment(sum(k))
+    if (Object.keys(carry).length) batch.update(doc(playersCol(code), newest.id), carry)
     for (const p of old) batch.delete(doc(playersCol(code), p.id))
     merged += old.length
   }
@@ -456,6 +458,8 @@ export function watchPlayers(code: string, cb: (p: Player[]) => void, onError: (
           lastSeen: ms(v.lastSeen) ?? 0,
           avatar: v.avatar,
           readyFor: v.readyFor,
+          night: v.night ?? 0,
+          wins: v.wins ?? 0,
         } satisfies Player
       })
       list.sort((a, b) => a.joinedAt - b.joinedAt)
@@ -639,6 +643,60 @@ const FOCUS = [
   'Mulheres da Bíblia, números e lugares pouco lembrados',
 ]
 
+// ---------------------------------------------------------------------
+// Perguntas marcadas como erradas (coleção flags): saem do baralho de todas as salas
+// ---------------------------------------------------------------------
+function textHash(t: string): string {
+  let h = 5381
+  for (const c of t) h = ((h << 5) + h + c.charCodeAt(0)) | 0
+  return (h >>> 0).toString(36)
+}
+
+/** Marca a pergunta da rodada como errada. Perguntas do jogo saem pelo id; as da IA, pelo texto. */
+export async function reportQuestion(room: Room, uid: string) {
+  const p = room.currentPayload as QuizPayload | null
+  if (!p || p.kind !== 'quiz') return
+  const answer = p.correct != null && p.correct >= 0 ? p.options[p.correct] ?? '' : ''
+  const text = `${p.question} ${answer}`.trim().slice(0, 500)
+  const local = !p.questionId.startsWith('ai-')
+  const fid = `${room.gameType}-${local ? p.questionId : textHash(normalize(text))}`.slice(0, 120)
+  rememberFlag(room.gameType, local ? p.questionId : '', text)
+  try {
+    await setDoc(doc(getDb(), 'flags', fid), { type: room.gameType, qid: local ? p.questionId : '', text, by: uid, at: serverTimestamp() })
+  } catch (e) {
+    // Regras antigas ou já marcada por outra pessoa: fica pelo menos neste aparelho
+    if (!String((e as { code?: string })?.code).includes('permission-denied')) throw e
+  }
+}
+
+const flagKey = (t: GameType) => `pcd.${t}.flags`
+function localFlags(t: GameType): { qid: string; text: string }[] {
+  try {
+    return JSON.parse(localStorage.getItem(flagKey(t)) ?? '[]')
+  } catch {
+    return []
+  }
+}
+function rememberFlag(t: GameType, qid: string, text: string) {
+  try {
+    localStorage.setItem(flagKey(t), JSON.stringify([...localFlags(t), { qid, text }].slice(-200)))
+  } catch {
+    /* ignora */
+  }
+}
+
+/** Ids e textos das perguntas marcadas (da nuvem e deste aparelho). */
+async function loadFlags(t: GameType): Promise<{ ids: Set<string>; texts: string[] }> {
+  const list = [...localFlags(t)]
+  try {
+    const qs = await getDocs(query(collection(getDb(), 'flags'), where('type', '==', t)))
+    qs.forEach((d) => list.push({ qid: String(d.data().qid ?? ''), text: String(d.data().text ?? '') }))
+  } catch {
+    /* sem regras ou sem conexão: usa só as deste aparelho */
+  }
+  return { ids: new Set(list.map((f) => f.qid).filter(Boolean)), texts: list.map((f) => f.text).filter(Boolean) }
+}
+
 const aiModeOf = (t: GameType): 'quiz' | 'tf' | null => (t === 'quiz' ? 'quiz' : t === 'verdade' ? 'tf' : null)
 
 /** Textos que a IA deve evitar: histórico do aparelho, banco da sala e perguntas do jogo já usadas. */
@@ -682,8 +740,8 @@ export function prefetchQuiz(room: Room) {
   if (!c.useAI) return
   const key = prefetchKey(room, c)
   if (prefetched?.key === key && Date.now() - prefetched.at < PREFETCH_TTL_MS) return
-  const promise = loadBank(room.code)
-    .then((bank) => requestAiQuestions(room, c, pastQuizTexts(room, c, bank)))
+  const promise = Promise.all([loadBank(room.code), loadFlags(room.gameType)])
+    .then(([bank, flags]) => requestAiQuestions(room, c, [...pastQuizTexts(room, c, bank), ...flags.texts]))
     .catch(() => [] as GeneratedQuestion[])
   prefetched = { key, at: Date.now(), promise }
 }
@@ -700,7 +758,8 @@ async function takePrefetch(room: Room, c: QuizConfig): Promise<GeneratedQuestio
 async function buildQuizDeck(room: Room, c: QuizConfig): Promise<{ deck: string[]; used: string[]; rounds: number }> {
   const type = room.gameType
   const level = c.level ?? 'misto'
-  const pool = localPool(type, level)
+  const flags = await loadFlags(type)
+  const pool = localPool(type, level).filter((q) => !flags.ids.has(q.id))
   const used = new Set([...(c.used ?? []), ...seenOnDevice(type)])
 
   const fresh: BankQuestion[] = []
@@ -708,7 +767,8 @@ async function buildQuizDeck(room: Room, c: QuizConfig): Promise<{ deck: string[
   const aiMode = aiModeOf(type)
   if (c.useAI && aiMode) {
     const bank = await loadBank(room.code)
-    const pastTexts = pastQuizTexts(room, c, bank)
+    // Perguntas marcadas como erradas entram na lista de "não repetir"
+    const pastTexts = [...pastQuizTexts(room, c, bank), ...flags.texts]
     // Usa as perguntas pedidas enquanto a galera estava no lobby; se não houver (ou vieram vazias), pede agora
     let results = await takePrefetch(room, c)
     if (!results.length) results = await requestAiQuestions(room, c, pastTexts)
@@ -1061,10 +1121,35 @@ export async function finalizeStopRound(room: Room) {
   await batch.commit()
 }
 
-/** Volta ao lobby com placar zerado (jogar de novo). */
+/** Quem venceu a partida atual (empates contam para todos; ninguém vence com 0 pontos). */
+export function gameWinners(players: Player[]): string[] {
+  const top = Math.max(0, ...players.map((p) => p.score))
+  return top > 0 ? players.filter((p) => p.score === top).map((p) => p.id) : []
+}
+
+/** Placar da noite: pontos e vitórias de todas as partidas da sala, contando a atual. */
+export function nightStandings(players: Player[], includeCurrent: boolean) {
+  const winners = includeCurrent ? new Set(gameWinners(players)) : new Set<string>()
+  return players
+    .map((p) => ({
+      player: p,
+      total: (p.night ?? 0) + (includeCurrent ? p.score : 0),
+      wins: (p.wins ?? 0) + (winners.has(p.id) ? 1 : 0),
+    }))
+    .sort((a, b) => b.total - a.total || b.wins - a.wins || a.player.joinedAt - b.player.joinedAt)
+}
+
+/** Volta ao lobby com placar zerado (jogar de novo). Os pontos vão para o placar da noite. */
 export async function resetRoom(room: Room, players: Player[]) {
   const batch = writeBatch(getDb())
-  for (const p of players) batch.update(doc(playersCol(room.code), p.id), { score: 0 })
+  const winners = new Set(gameWinners(players))
+  for (const p of players) {
+    batch.update(doc(playersCol(room.code), p.id), {
+      score: 0,
+      ...(p.score ? { night: increment(p.score) } : {}),
+      ...(winners.has(p.id) ? { wins: increment(1) } : {}),
+    })
+  }
   batch.update(roomRef(room.code), {
     status: 'lobby',
     currentRound: 0,

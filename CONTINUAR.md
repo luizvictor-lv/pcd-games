@@ -29,6 +29,14 @@ Fonte Bricolage Grotesque. Sons por WebAudio (`src/lib/sound.ts`).
 - **Voltar por outro aparelho/navegador:** quem entra com o mesmo apelido de alguém sem sinal há 45 s (`RECLAIM_AFTER_MS`) ocupa o lugar; o anfitrião junta os pontos e apaga o lugar antigo (`mergeReturningSeats` + `src/hooks/useSeatMerge.ts`). Não precisa mudar as regras do Firestore.
 - **Perguntas adiantadas:** no lobby, o anfitrião já pede as perguntas da IA (`prefetchQuiz`), 2,5 s depois da última mudança na configuração. Ao começar, usa o que já chegou; se vier vazio, pede na hora.
 
+## Bloco 2 (21/12/2026)
+- **Placar da noite:** campos `night` (pontos de partidas anteriores) e `wins` em cada jogador; `resetRoom` soma o placar da partida antes de zerar. Aparece no lobby entre partidas e no final a partir da 2ª partida (`src/components/NightBoard.tsx`).
+- **Reações rápidas:** botão 😀 no topo; `rooms/{código}/reactions/{uid}` (um documento por jogador, sobrescrito a cada emoji). Código em `src/services/reactions.ts` e `src/components/Reactions.tsx`.
+- **Quiz:** referência bíblica em destaque na revelação ("📖 Está em …"). Botão "Viu algum erro nesta pergunta?" grava em `flags/{id}` (coleção fora das salas); perguntas marcadas saem do baralho de todas as salas e entram na lista que a IA evita.
+- **Regras novas no `firestore.rules`:** `flags` e `reactions`. Precisam ser coladas no console. Sem elas, o jogo segue: as reações só aparecem no próprio celular e a marcação de erro fica só no aparelho.
+- **Layout:** celular primeiro; tablet com coluna mais larga; computador com lobby, revelação do quiz e tela final em duas colunas. Jogos de festa ficam numa coluna centralizada de até 2xl.
+- **Prévia:** `npm run dev` e abrir `/preview/preview.html?s=` com `home`, `lobbyquiz`, `quiz`, `reveal`, `tf`, `final`, `night`, `reactions`, `stop`, `voting`, `results`.
+
 ## Jogos
 Quiz Bíblico, Stop, Stop Relâmpago (`tecla`), Impostor, Quem sou eu? (`quemsou`), Verdade ou Mentira (`verdade`), Complete o versículo (`versiculo`).
 
