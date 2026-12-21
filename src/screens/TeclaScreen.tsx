@@ -16,7 +16,7 @@ export function TeclaScreen({ state, uid }: { state: RoomState; uid: string }) {
   const [error, setError] = useState<string | null>(null)
   const playing = room.status === 'playing'
   const myTurn = playing && p.current === uid
-  const waiting = playing && room.startedAt != null && now < room.startedAt
+  const waiting = playing && !p.closing && room.startedAt != null && now < room.startedAt
   const waitLeft = waiting ? Math.ceil((room.startedAt! - now) / 1000) : 0
   const byId = (id: string) => state.players.find((x) => x.id === id)
   useCountdownTicks(room.endsAt, now, myTurn && !waiting)
