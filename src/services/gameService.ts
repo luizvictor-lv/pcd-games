@@ -331,8 +331,12 @@ export async function joinRoom(rawCode: string, nickname: string): Promise<Sessi
   const mine = players.docs.find((p) => p.id === user.uid)
   if (!mine) {
     if (players.size >= 20) throw new GameError('Sala cheia (máximo 20 jogadores).')
-    const taken = players.docs.some((p) => normalize(p.data().nickname ?? '') === normalize(nick))
-    if (taken) throw new GameError('Esse apelido já está na sala. Escolha outro.')
+    const same = players.docs.filter((p) => normalize(p.data().nickname ?? '') === normalize(nick))
+    // Mesmo apelido de alguém que sumiu (trocou de navegador, limpou o app…): pode voltar no lugar dele.
+    // O anfitrião junta os pontos do lugar antigo no novo (mergeReturningSeats).
+    const now = serverNow()
+    const busy = same.some((p) => now - (ms(p.data().lastSeen) ?? 0) < RECLAIM_AFTER_MS)
+    if (busy) throw new GameError('Esse apelido já está na sala. Escolha outro.')
     await createPlayerDoc(code, user.uid, nick)
   } else if (mine.data().avatar !== myAvatar()) {
     updateDoc(mine.ref, { avatar: myAvatar() }).catch(() => {})
@@ -352,6 +356,36 @@ export async function resumeSession(s: Session): Promise<boolean> {
   } catch {
     return true // sem conexão: continua na sala e tenta de novo depois
   }
+}
+
+/** Tempo sem sinal para um apelido poder ser retomado por outro aparelho. */
+export const RECLAIM_AFTER_MS = 45_000
+
+/**
+ * Só o anfitrião: quando alguém volta à sala por outro aparelho/navegador com o mesmo apelido,
+ * passa os pontos do lugar antigo (sem sinal) para o novo e apaga o antigo.
+ */
+export async function mergeReturningSeats(code: string, players: Player[]): Promise<number> {
+  const now = serverNow()
+  const groups = new Map<string, Player[]>()
+  for (const p of players) {
+    const k = normalize(p.nickname)
+    groups.set(k, [...(groups.get(k) ?? []), p])
+  }
+  let merged = 0
+  const batch = writeBatch(getDb())
+  for (const list of groups.values()) {
+    if (list.length < 2) continue
+    const newest = [...list].sort((a, b) => b.joinedAt - a.joinedAt)[0]
+    const old = list.filter((p) => p.id !== newest.id && now - p.lastSeen >= RECLAIM_AFTER_MS)
+    if (!old.length) continue
+    const bonus = old.reduce((sum, p) => sum + (p.score || 0), 0)
+    if (bonus) batch.update(doc(playersCol(code), newest.id), { score: increment(bonus) })
+    for (const p of old) batch.delete(doc(playersCol(code), p.id))
+    merged += old.length
+  }
+  if (merged) await batch.commit()
+  return merged
 }
 
 export async function leaveRoom(session: Session, room: Room | null, players: Player[]) {
@@ -605,6 +639,63 @@ const FOCUS = [
   'Mulheres da Bíblia, números e lugares pouco lembrados',
 ]
 
+const aiModeOf = (t: GameType): 'quiz' | 'tf' | null => (t === 'quiz' ? 'quiz' : t === 'verdade' ? 'tf' : null)
+
+/** Textos que a IA deve evitar: histórico do aparelho, banco da sala e perguntas do jogo já usadas. */
+function pastQuizTexts(room: Room, c: QuizConfig, bank: Record<string, BankQuestion>): string[] {
+  const type = room.gameType
+  const aiMode = aiModeOf(type)
+  const pool = localPool(type, c.level ?? 'misto')
+  const used = new Set([...(c.used ?? []), ...seenOnDevice(type)])
+  return [
+    ...textHistory(type),
+    ...Object.values(bank).map((q) => `${q.question} ${aiMode === 'quiz' ? q.options[0] : ''}`),
+    ...pool.filter((q) => used.has(q.id)).map((q) => q.text),
+  ]
+}
+
+/** Pede perguntas novas à IA, em lotes paralelos com focos diferentes (um pouco a mais que o necessário). */
+async function requestAiQuestions(room: Room, c: QuizConfig, pastTexts: string[]): Promise<GeneratedQuestion[]> {
+  const aiMode = aiModeOf(room.gameType)
+  if (!aiMode) return []
+  const level = c.level ?? 'misto'
+  const want = Math.min(36, c.rounds + 8)
+  const batches = Math.min(4, Math.ceil(want / 8))
+  const per = Math.ceil(want / batches)
+  const focuses = shuffle(FOCUS).slice(0, batches)
+  const avoid = pastTexts.slice(-120).map((t) => t.slice(0, 110))
+  const results = await Promise.all(
+    focuses.map((f) => generateQuiz(level, per, avoid, aiMode, `${f}; no máximo uma pergunta por personagem ou história`)),
+  )
+  return results.flat()
+}
+
+// Perguntas pedidas com antecedência (no lobby), para a partida começar sem espera
+const PREFETCH_TTL_MS = 15 * 60_000
+let prefetched: { key: string; at: number; promise: Promise<GeneratedQuestion[]> } | null = null
+const prefetchKey = (room: Room, c: QuizConfig) => `${room.code}|${room.game}|${room.gameType}|${c.level ?? 'misto'}|${c.rounds}`
+
+/** Só o anfitrião, no lobby: já começa a gerar as perguntas da próxima partida. */
+export function prefetchQuiz(room: Room) {
+  if (!isQuizLike(room.gameType) || !aiModeOf(room.gameType)) return
+  const c = room.config as QuizConfig
+  if (!c.useAI) return
+  const key = prefetchKey(room, c)
+  if (prefetched?.key === key && Date.now() - prefetched.at < PREFETCH_TTL_MS) return
+  const promise = loadBank(room.code)
+    .then((bank) => requestAiQuestions(room, c, pastQuizTexts(room, c, bank)))
+    .catch(() => [] as GeneratedQuestion[])
+  prefetched = { key, at: Date.now(), promise }
+}
+
+/** Pega as perguntas adiantadas desta configuração (se houver) e limpa. */
+async function takePrefetch(room: Room, c: QuizConfig): Promise<GeneratedQuestion[]> {
+  const p = prefetched
+  prefetched = null
+  if (!p || p.key !== prefetchKey(room, c) || Date.now() - p.at > PREFETCH_TTL_MS) return []
+  return p.promise
+}
+
 /** Monta o baralho: itens novos da IA + itens do jogo que ainda não saíram. */
 async function buildQuizDeck(room: Room, c: QuizConfig): Promise<{ deck: string[]; used: string[]; rounds: number }> {
   const type = room.gameType
@@ -614,29 +705,19 @@ async function buildQuizDeck(room: Room, c: QuizConfig): Promise<{ deck: string[
 
   const fresh: BankQuestion[] = []
   const deckEntities = new Set<string>()
-  const aiMode = type === 'quiz' ? 'quiz' : type === 'verdade' ? 'tf' : null
+  const aiMode = aiModeOf(type)
   if (c.useAI && aiMode) {
     const bank = await loadBank(room.code)
-    const pastTexts = [
-      ...textHistory(type),
-      ...Object.values(bank).map((q) => `${q.question} ${aiMode === 'quiz' ? q.options[0] : ''}`),
-      ...pool.filter((q) => used.has(q.id)).map((q) => q.text),
-    ]
-    // Pede um pouco a mais que o necessário, em lotes paralelos com focos diferentes
-    const want = Math.min(36, c.rounds + 8)
-    const batches = Math.min(4, Math.ceil(want / 8))
-    const per = Math.ceil(want / batches)
-    const focuses = shuffle(FOCUS).slice(0, batches)
-    const avoid = pastTexts.slice(-120).map((t) => t.slice(0, 110))
-    const results = await Promise.all(
-      focuses.map((f) => generateQuiz(level, per, avoid, aiMode, `${f}; no máximo uma pergunta por personagem ou história`)),
-    )
+    const pastTexts = pastQuizTexts(room, c, bank)
+    // Usa as perguntas pedidas enquanto a galera estava no lobby; se não houver (ou vieram vazias), pede agora
+    let results = await takePrefetch(room, c)
+    if (!results.length) results = await requestAiQuestions(room, c, pastTexts)
 
     // Descarta perguntas sobre o mesmo assunto de algo já jogado ou repetidas entre si
     // Perguntas do jogo que ainda vão sair não contam; só o que já foi jogado e o que a IA trouxe agora
     const seenKw = [...pastTexts, ...pool.filter((q) => used.has(q.id)).map((q) => q.full)].map(keywords)
     const stamp = Date.now().toString(36)
-    for (const q of results.flat()) {
+    for (const q of results) {
       const kw = keywords(q.question + ' ' + (aiMode === 'quiz' ? q.options[0] : ''))
       if (seenKw.some((k) => sameSubject(kw, k))) continue
       // Mesmo personagem/história de outra pergunta desta partida? Pula.

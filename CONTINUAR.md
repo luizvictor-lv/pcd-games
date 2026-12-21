@@ -24,6 +24,11 @@ Fonte Bricolage Grotesque. Sons por WebAudio (`src/lib/sound.ts`).
 - **Motor do anfitrião:** `src/hooks/useHostEngine.ts` roda no celular de quem comanda; troca de anfitrião após 30 s sem sinal.
 - **Regras de cada jogo:** `src/services/gameService.ts`.
 
+## Conforto dos jogadores
+- **Tela sempre acesa** na sala (`src/hooks/useWakeLock.ts`), para o celular do anfitrião não apagar e travar a partida.
+- **Voltar por outro aparelho/navegador:** quem entra com o mesmo apelido de alguém sem sinal há 45 s (`RECLAIM_AFTER_MS`) ocupa o lugar; o anfitrião junta os pontos e apaga o lugar antigo (`mergeReturningSeats` + `src/hooks/useSeatMerge.ts`). Não precisa mudar as regras do Firestore.
+- **Perguntas adiantadas:** no lobby, o anfitrião já pede as perguntas da IA (`prefetchQuiz`), 2,5 s depois da última mudança na configuração. Ao começar, usa o que já chegou; se vier vazio, pede na hora.
+
 ## Jogos
 Quiz Bíblico, Stop, Stop Relâmpago (`tecla`), Impostor, Quem sou eu? (`quemsou`), Verdade ou Mentira (`verdade`), Complete o versículo (`versiculo`).
 

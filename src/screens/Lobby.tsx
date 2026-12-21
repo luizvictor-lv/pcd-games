@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, Card, ErrorBanner, Stepper, Toggle } from '../components/ui'
 import { ALL_THEMES } from '../data/stopData'
 import { QUIZ_QUESTIONS } from '../data/quizQuestions'
 import { aiAvailable } from '../services/aiService'
-import { friendlyError, inviteLink, startGame, updateConfig } from '../services/gameService'
+import { friendlyError, inviteLink, prefetchQuiz, startGame, updateConfig } from '../services/gameService'
 import type { ImpostorConfig, QuemSouConfig, TeclaConfig, QuizConfig, QuizLevel, Room, StopConfig } from '../types'
 import { isQuizLike } from '../types'
 import { GAME_TITLES } from '../data/gameTitles'
@@ -24,6 +24,15 @@ export function Lobby({ state, uid }: { state: RoomState; uid: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState<'code' | 'link' | null>(null)
+
+  // Anfitrião: já vai gerando as perguntas da partida enquanto a galera entra (espera um pouco a configuração assentar)
+  const cfgKey = JSON.stringify(room.config)
+  useEffect(() => {
+    if (!state.isHost) return
+    const id = setTimeout(() => prefetchQuiz(room), 2500)
+    return () => clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.isHost, room.code, room.game, room.gameType, cfgKey])
 
   async function save(config: Room['config']) {
     try {

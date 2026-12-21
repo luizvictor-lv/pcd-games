@@ -14,6 +14,8 @@ import { QuemSouScreen } from './QuemSouScreen'
 import { TeclaScreen } from './TeclaScreen'
 import { VoiceBar } from '../components/VoiceBar'
 import { useVoice } from '../hooks/useVoice'
+import { useWakeLock } from '../hooks/useWakeLock'
+import { useSeatMerge } from '../hooks/useSeatMerge'
 import { GAME_TITLES } from '../data/gameTitles'
 import { isQuizLike } from '../types'
 import type { Session } from '../types'
@@ -22,6 +24,9 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
   const state = useRoomState(session)
   useHostEngine(state)
   const voice = useVoice(session.code, session.uid)
+  // Tela sempre acesa enquanto estiver na sala (o celular do anfitrião apagando trava a partida)
+  useWakeLock(!!state.room && state.room.status !== 'finished')
+  useSeatMerge(state)
   const [confirmLeave, setConfirmLeave] = useState(false)
   const [muted, setMutedState] = useState(isMuted())
   useEffect(() => {
