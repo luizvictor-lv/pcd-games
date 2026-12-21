@@ -1,6 +1,6 @@
-import { getIdToken } from '../lib/firebase'
-import { validateLocally } from '../data/stopData'
-import type { AiVerdict } from '../types'
+import { validateLocally } from '@/games/stop/data'
+import { getIdToken } from '@/lib/firebase'
+import type { AiVerdict } from '@/types'
 
 const AI_URL = (import.meta.env.VITE_AI_URL as string | undefined)?.replace(/\/$/, '')
 

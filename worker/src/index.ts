@@ -5,7 +5,13 @@
 // Em erro ou limite (429) responde 200 { ok:false, fallback:true } para o app
 // seguir com a lógica local sem travar a partida.
 
+import { UsageLimiter, type LimitKind } from './limits'
+
+export { UsageLimiter }
+
 interface Env {
+  LIMITER: DurableObjectNamespace<UsageLimiter>
+  VOICE_ENABLED?: string // "true" liga a call de voz
   GEMINI_API_KEY: string
   FIREBASE_PROJECT_ID: string
   GEMINI_MODEL?: string
@@ -68,6 +74,13 @@ async function verifyFirebaseToken(req: Request, env: Env): Promise<string | nul
   } catch {
     return null
   }
+}
+
+const MAX_BODY = 80_000 // caracteres
+const ACTIONS: Record<string, LimitKind> = {
+  generate_quiz: 'generate',
+  reformulate_quiz: 'small',
+  validate_stop: 'small',
 }
 
 const CORS: Record<string, string> = {
@@ -415,8 +428,8 @@ async function calls(env: Env, body: Record<string, unknown>): Promise<Response>
   else {
     if (!SESSION_RE.test(sid)) return json({ ok: false, error: 'sessão inválida' }, 400)
     if (op === 'tracks_new') path = `/sessions/${sid}/tracks/new`
-    else if (op === 'renegotiate') (method = 'PUT'), (path = `/sessions/${sid}/renegotiate`)
-    else if (op === 'tracks_close') (method = 'PUT'), (path = `/sessions/${sid}/tracks/close`)
+    else if (op === 'renegotiate') [method, path] = ['PUT', `/sessions/${sid}/renegotiate`]
+    else if (op === 'tracks_close') [method, path] = ['PUT', `/sessions/${sid}/tracks/close`]
     else return json({ ok: false, error: 'operação inválida' }, 400)
   }
   const res = await fetch(`${SFU}/${env.CALLS_APP_ID}${path}`, {
@@ -439,12 +452,15 @@ export default {
 
     let body: Record<string, unknown>
     try {
-      body = await req.json()
+      const text = await req.text()
+      if (text.length > MAX_BODY) return json({ ok: false, error: 'pedido grande demais' }, 413)
+      body = JSON.parse(text)
     } catch {
       return json({ ok: false, error: 'JSON inválido' }, 400)
     }
 
     if (body.action === 'calls') {
+      if (env.VOICE_ENABLED !== 'true') return json({ ok: false, error: 'A call está desligada.' }, 403)
       try {
         return await calls(env, body)
       } catch (e) {
@@ -453,11 +469,18 @@ export default {
       }
     }
 
+    const kind = ACTIONS[String(body.action)]
+    if (!kind) return json({ ok: false, error: 'ação desconhecida' }, 400)
+
     try {
+      // Sem conseguir contar, não gasta: o app segue com as perguntas dele
+      const ip = req.headers.get('CF-Connecting-IP') ?? 'sem-ip'
+      const limiter = env.LIMITER.get(env.LIMITER.idFromName('global'))
+      if (!(await limiter.take(kind, uid, ip))) throw new RateLimited()
+
       if (body.action === 'reformulate_quiz') return await reformulateQuiz(env, body)
       if (body.action === 'validate_stop') return await validateStop(env, body)
-      if (body.action === 'generate_quiz') return await generateQuiz(env, body)
-      return json({ ok: false, error: 'ação desconhecida' }, 400)
+      return await generateQuiz(env, body)
     } catch (e) {
       const limited = e instanceof RateLimited
       console.log('gemini-helper', limited ? 'rate_limited' : String(e))

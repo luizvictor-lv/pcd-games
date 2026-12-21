@@ -1,6 +1,6 @@
 import { collection, doc, onSnapshot, serverTimestamp, setDoc, Timestamp, type Unsubscribe } from 'firebase/firestore'
-import { getDb } from '../lib/firebase'
-import { serverNow } from './gameService'
+import { serverNow } from '@/lib/clock'
+import { getDb } from '@/lib/firebase'
 
 export const REACTIONS = ['😂', '🔥', '👏', '😱', '🙏', '🤯'] as const
 

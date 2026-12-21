@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { sfx } from '../lib/sound'
+import { sfx } from '@/lib/sound'
 
 /** Toca um "tic" a cada segundo nos últimos segundos do cronômetro. */
 export function useCountdownTicks(endsAt: number | null, now: number, active: boolean, from = 5) {

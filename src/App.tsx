@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Home } from './screens/Home'
-import { RoomScreen } from './screens/RoomScreen'
-import { clearSession, codeFromUrl, loadSession, resumeSession } from './services/gameService'
-import { firebaseConfigured } from './lib/firebase'
-import type { Session } from './types'
+import { firebaseConfigured } from '@/lib/firebase'
+import { Home } from '@/screens/Home'
+import { RoomScreen } from '@/screens/RoomScreen'
+import { codeFromUrl } from '@/services/invite'
+import { clearSession, loadSession } from '@/services/profile'
+import { resumeSession } from '@/services/rooms'
+import type { Session } from '@/types'
 
 export default function App() {
   // Ao abrir (ou recarregar), volta direto para a última sala, sem esperar.

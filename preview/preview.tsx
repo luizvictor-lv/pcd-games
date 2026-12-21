@@ -1,16 +1,19 @@
-// Prévia das telas com dados falsos (só para desenvolvimento)
+// Prévia das telas com dados falsos (só para desenvolvimento): npm run dev e abrir /preview/preview.html?s=quiz
+import type { JSX } from 'react'
 import { createRoot } from 'react-dom/client'
-import '../src/index.css'
-import { Home } from '../src/screens/Home'
-import { Lobby } from '../src/screens/Lobby'
-import { QuizScreen } from '../src/screens/QuizScreen'
-import { StopScreen } from '../src/screens/StopScreen'
-import { FinalScreen } from '../src/screens/FinalScreen'
-import type { RoomState } from '../src/hooks/useRoomState'
-import { NightBoard } from '../src/components/NightBoard'
-import { ReactionButton, ReactionLayer } from '../src/components/Reactions'
-import { Logo } from '../src/components/ui'
-import type { Room } from '../src/types'
+import '@/index.css'
+import { NightBoard } from '@/components/game/NightBoard'
+import { ReactionButton } from '@/components/room/ReactionButton'
+import { ReactionLayer } from '@/components/room/ReactionLayer'
+import { RoomHeader } from '@/components/room/RoomHeader'
+import { LeaveSheet } from '@/components/room/LeaveSheet'
+import { RULES } from '@/games/rules'
+import { VIEWS } from '@/games/views'
+import type { RoomState } from '@/hooks/useRoomState'
+import { FinalScreen } from '@/screens/FinalScreen'
+import { Home } from '@/screens/Home'
+import { Lobby } from '@/screens/Lobby'
+import type { GameType, Room } from '@/types'
 
 const now = Date.now()
 const players = [
@@ -23,7 +26,7 @@ const players = [
 const themes = ['Nome', 'Cidade/Estado/País', 'Animal', 'Fruta/Verdura/Legume']
 const base = (r: Partial<Room>): RoomState => ({
   loading: false, roomGone: false, players, me: players[0], isHost: true, quizAnswers: [], stopAnswers: [], stopVotes: [],
-  roundDoc: {}, error: null, online: true,
+  roundDoc: {}, moves: [], myCard: null, roundReady: true, error: null, online: true,
   room: { code: 'K7MPQ', gameType: 'quiz', config: { rounds: 10, seconds: 20, useAI: true }, status: 'lobby', game: 1, currentRound: 3,
     currentPayload: null, startedAt: now, endsAt: now + 12000, durationMs: 20000, hostUid: 'me', createdAt: now, ...r } as Room,
 })
@@ -37,21 +40,34 @@ const stopAnswers = [
 const stopPayload = { kind: 'stop' as const, letter: 'M', themes, voteIndex: 2 }
 const stopCfg = { rounds: 5, seconds: 90, votingSeconds: 60, themes, useAI: true }
 
+const teclaPayload = { kind: 'tecla' as const, theme: 'Animal', order: ['me', 'p2', 'p3'], alive: ['me', 'p2'], out: ['p3'], turn: 2, current: 'me', used: ['M'], plays: [{ turn: 1, playerId: 'p2', letter: 'M', word: 'Macaco' }] }
+const Game = ({ state }: { state: RoomState }) => {
+  const { Screen } = VIEWS[state.room!.gameType]
+  return <Screen state={state} uid="me" />
+}
+
 const screens: Record<string, () => JSX.Element> = {
   home: () => <Home onEnter={() => {}} />,
-  lobby: () => <Lobby state={base({ gameType: 'stop', config: stopCfg })} uid="me" />,
-  quiz: () => <QuizScreen state={{ ...base({ status: 'playing', currentPayload: quizPayload }), quizAnswers: [{ id: 'x', round: 3, playerId: 'p2', selectedOption: 1, answeredAt: now }] }} uid="me" />,
-  reveal: () => <QuizScreen state={{ ...base({ status: 'reveal', currentPayload: { ...quizPayload, correct: 1 } }), quizAnswers: [{ id: 'x', round: 3, playerId: 'me', selectedOption: 1, answeredAt: now, isCorrect: true, points: 812 }] }} uid="me" />,
-  stop: () => <StopScreen state={base({ gameType: 'stop', config: stopCfg, status: 'playing', currentPayload: stopPayload, endsAt: now + 50000, durationMs: 90000 })} uid="me" />,
-  voting: () => <StopScreen state={{ ...base({ gameType: 'stop', config: stopCfg, status: 'voting', currentPayload: stopPayload, endsAt: now + 40000, durationMs: 60000 }), stopAnswers,
-    stopVotes: [{ id: 'v', round: 1, voterId: 'p2', votes: {}, confirmed: { Animal: true } }], roundReady: true,
-    roundDoc: { ai: { 'Nome|maria': { valid: true, reason: 'Maria é um nome próprio comum.', source: 'ai' }, 'Fruta/Verdura/Legume|melao': { valid: true, reason: 'Melão é uma fruta.', source: 'ai' }, 'Animal|mosquito': { valid: false, reason: 'Mosquito é inseto, mas conta como animal.', source: 'ai' } } } }} uid="me" />,
-  results: () => <StopScreen state={{ ...base({ gameType: 'stop', config: stopCfg, status: 'reveal', currentPayload: stopPayload }), stopAnswers,
-    roundDoc: { results: { 'me|Nome': { result: 'valid', points: 10 }, 'p2|Nome': { result: 'valid', points: 10 }, 'p3|Nome': { result: 'valid', points: 10 }, 'me|Animal': { result: 'duplicate', points: 5 }, 'p2|Animal': { result: 'duplicate', points: 5 }, 'p3|Animal': { result: 'valid', points: 10 }, 'p3|Fruta/Verdura/Legume': { result: 'invalid', points: 0 }, 'me|Fruta/Verdura/Legume': { result: 'valid', points: 10 } } } }} uid="me" />,
+  ...Object.fromEntries((Object.keys(RULES) as GameType[]).map((g) => [`lobby-${g}`, () => <Lobby state={base({ gameType: g, game: 0, config: RULES[g].defaultConfig() })} uid="me" />])),
+  quiz: () => <Game state={{ ...base({ status: 'playing', currentPayload: quizPayload }), quizAnswers: [{ id: 'x', round: 3, playerId: 'p2', selectedOption: 1, answeredAt: now }] }} />,
+  reveal: () => <Game state={{ ...base({ status: 'reveal', currentPayload: { ...quizPayload, correct: 1, results: { me: { ok: true, points: 812 }, p2: { ok: false, points: 0 } } } }), quizAnswers: [{ id: 'x', round: 3, playerId: 'me', selectedOption: 1, answeredAt: now }] }} />,
+  stop: () => <Game state={base({ gameType: 'stop', config: stopCfg, status: 'playing', currentPayload: stopPayload, endsAt: now + 50000, durationMs: 90000 })} />,
+  voting: () => <Game state={{ ...base({ gameType: 'stop', config: stopCfg, status: 'voting', currentPayload: stopPayload, endsAt: now + 40000, durationMs: 60000 }), stopAnswers,
+    stopVotes: [{ id: 'v', round: 1, voterId: 'p2', votes: {}, confirmed: { Animal: true } }],
+    roundDoc: { ai: { 'Animal|mosquito': { valid: false, reason: 'Exemplo de aviso.', source: 'ai' } } } }} />,
+  results: () => <Game state={{ ...base({ gameType: 'stop', config: stopCfg, status: 'reveal', currentPayload: stopPayload }), stopAnswers,
+    roundDoc: { results: { 'me|Nome': { result: 'valid', points: 10 }, 'p2|Nome': { result: 'valid', points: 10 }, 'me|Animal': { result: 'duplicate', points: 5 }, 'p2|Animal': { result: 'duplicate', points: 5 }, 'p3|Fruta/Verdura/Legume': { result: 'invalid', points: 0 } } } }} />,
+  tecla: () => <Game state={base({ gameType: 'tecla', config: RULES.tecla.defaultConfig(), status: 'playing', currentPayload: teclaPayload })} />,
+  teclaresult: () => <Game state={base({ gameType: 'tecla', config: RULES.tecla.defaultConfig(), status: 'reveal', currentPayload: { ...teclaPayload, winners: ['me'], reason: 'last' } })} />,
+  impostor: () => <Game state={{ ...base({ gameType: 'impostor', config: RULES.impostor.defaultConfig(), status: 'playing', currentPayload: { kind: 'impostor', category: 'Lugar' } }), myCard: { gr: '1:3', role: 'player', category: 'Lugar', word: 'Jericó' } }} />,
+  impostorvote: () => <Game state={{ ...base({ gameType: 'impostor', config: RULES.impostor.defaultConfig(), status: 'voting', currentPayload: { kind: 'impostor', category: 'Lugar' } }), moves: [{ id: 'a', playerId: 'p2', data: { clue: 'muralha' } }] }} />,
+  impostorresult: () => <Game state={base({ gameType: 'impostor', config: RULES.impostor.defaultConfig(), status: 'reveal', currentPayload: { kind: 'impostor', category: 'Lugar', word: 'Jericó', impostorId: 'p2', caught: true } })} />,
+  quemsou: () => <Game state={{ ...base({ gameType: 'quemsou', config: RULES.quemsou.defaultConfig(), status: 'playing', currentPayload: { kind: 'quemsou', guesserId: 'me' } }), moves: [{ id: 'a', playerId: 'me', data: { questions: ['Sou homem?'] } }, { id: 'b', playerId: 'p2', data: { answers: { 0: 'sim' } } }] }} />,
+  quemsouhelp: () => <Game state={{ ...base({ gameType: 'quemsou', config: RULES.quemsou.defaultConfig(), status: 'playing', currentPayload: { kind: 'quemsou', guesserId: 'p2' } }), myCard: { gr: '1:3', role: 'helper', character: 'Moisés', tip: 'Tirou o povo do Egito.' }, moves: [{ id: 'a', playerId: 'p2', data: { questions: ['Sou homem?'] } }] }} />,
+  leave: () => <LeaveSheet room={base({ status: 'playing' }).room!} isHost leaving={false} onLeave={() => {}} onClose={() => {}} />,
   final: () => <FinalScreen state={base({ status: 'finished', game: 3 })} uid="me" onLeave={() => {}} />,
-  lobbyquiz: () => <Lobby state={base({ game: 2, config: { rounds: 10, seconds: 20, useAI: true, level: 'misto' } })} uid="me" />,
   night: () => <NightBoard players={players} meId="me" games={3} includeCurrent final />,
-  tf: () => <QuizScreen state={base({ gameType: 'verdade', status: 'reveal', currentPayload: { kind: 'quiz', variant: 'verdade', questionId: 'tf1', question: 'Jonas passou três dias e três noites dentro de um grande peixe.', options: ['Verdade', 'Mentira'], reformulated: false, correct: 0, explain: 'Jonas 1:17' } })} uid="me" />,
+  tf: () => <Game state={base({ gameType: 'verdade', status: 'reveal', currentPayload: { kind: 'quiz', variant: 'verdade', questionId: 'tf1', question: 'Jonas passou três dias e três noites dentro de um grande peixe.', options: ['Verdade', 'Mentira'], reformulated: false, correct: 0, explain: 'Jonas 1:17' } })} />,
   reactions: () => (
     <>
       <ReactionLayer floating={[{ key: 'a', emoji: '😂', name: 'Ana Beatriz', x: 20, mine: false }, { key: 'b', emoji: '🔥', name: 'Carlos', x: 50, mine: false }, { key: 'c', emoji: '👏', name: 'Você', x: 82, mine: true }]} />
@@ -62,18 +78,12 @@ const screens: Record<string, () => JSX.Element> = {
 const name = new URLSearchParams(location.search).get('s') ?? 'home'
 const S = screens[name]
 // Mesmo contêiner da tela da sala (RoomScreen), para conferir o layout em celular, tablet e computador
-const wide = name === 'home'
-createRoot(document.getElementById('root')!).render(
-  wide ? <S /> : (
-    <div className="safe-top safe-bottom mx-auto flex min-h-svh w-full max-w-md flex-col gap-4 px-4 sm:max-w-2xl sm:px-6 lg:max-w-6xl lg:px-8">
-      <header className="flex items-center gap-2 pt-2 sm:gap-3">
-        <span className="hidden min-[380px]:inline-flex"><Logo size="sm" /></span>
-        <div className="min-w-0 flex-1 sm:pl-1"><p className="truncate text-lg leading-tight font-extrabold">Quiz Bíblico</p><p className="truncate text-sm font-medium text-paper/80">Sala K7MPQ, 5 pessoas, você comanda 👑</p></div>
-        <ReactionButton onSend={() => {}} />
-        <span className="flex h-9 w-9 items-center justify-center rounded-lg border-2 border-paper/60 text-lg">🔊</span>
-        <span className="rounded-lg border-2 border-paper/60 px-3 py-1.5 text-sm font-bold">Sair</span>
-      </header>
-      <main className="flex-1 pb-4">{['stop', 'voting', 'results'].includes(name) ? <div className="mx-auto w-full max-w-2xl"><S /></div> : <S />}</main>
-    </div>
-  ),
+const inRoom = (
+  <div className="safe-top safe-bottom mx-auto flex min-h-svh w-full max-w-md flex-col gap-4 px-4 sm:max-w-2xl sm:px-6 lg:max-w-6xl lg:px-8">
+    <RoomHeader room={base({}).room!} count={5} isHost onReact={() => {}} onLeave={() => {}} />
+    <main className="flex-1 pb-4">
+      <S />
+    </main>
+  </div>
 )
+createRoot(document.getElementById('root')!).render(name === 'home' ? <S /> : inRoom)

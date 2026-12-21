@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { serverNow } from '../services/gameService'
+import { serverNow } from '@/lib/clock'
 
 /** Hora do servidor, atualizada várias vezes por segundo. */
 export function useNow(intervalMs = 250): number {

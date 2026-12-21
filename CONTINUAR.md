@@ -1,6 +1,6 @@
 # PCD Games: como retomar
 
-Guia rápido do estado do projeto (atualizado em 20/12/2026).
+Guia rápido do estado do projeto (atualizado em 21/12/2026). Padrão do código e como criar um jogo: `ARQUITETURA.md`.
 
 ## Onde está cada coisa
 - **Site:** https://luizvictor-lv.github.io/pcd-games/ (push na `main` publica sozinho pelo GitHub Actions)
@@ -17,25 +17,30 @@ Guia rápido do estado do projeto (atualizado em 20/12/2026).
 React 19 + TypeScript + Vite 8 + Tailwind v4, Firebase 13, Capacitor 9.
 Fonte Bricolage Grotesque. Sons por WebAudio (`src/lib/sound.ts`).
 
-## Arquitetura
+## Dados no Firestore
 - `rooms/{codigo}` com `gameType`, `config`, `status` (`lobby|playing|stopping|voting|reveal|finished`), `currentRound`, `currentPayload`, `startedAt`, `endsAt`, `hostUid`.
-- Subcoleções: `players`, `quizAnswers`, `stopAnswers`, `stopVotes`, `moves`, `cards`, `rounds`, `secrets` (inclui `secrets/bank`), `voice`.
+- Subcoleções: `players`, `quizAnswers`, `stopAnswers`, `stopVotes`, `moves`, `cards`, `rounds`, `secrets` (inclui `secrets/bank`), `reactions`, `voice`.
 - Dados de rodada marcados com `gr = "partida:rodada"`, para nada vazar entre rodadas.
-- **Motor do anfitrião:** `src/hooks/useHostEngine.ts` roda no celular de quem comanda; troca de anfitrião após 30 s sem sinal.
-- **Regras de cada jogo:** `src/services/gameService.ts`.
+- O resultado do quiz vai em `currentPayload.results` (por jogador), não mais nas respostas.
+
+## Correções de 21/12/2026
+- **Trava ao sair:** pontos sempre por `addPoints` (`src/services/players.ts`), que ignora quem saiu.
+- **Leituras do Firebase** (grátis: 50 mil por dia): presença com avisos mais raros (`src/services/presence.ts`) e só o anfitrião recebe as respostas de todos (`src/hooks/useRoomState.ts`).
+- **Call de voz desligada** (`src/config/features.ts`). O código continua em `src/features/voice`.
+- **Limites da IA:** `worker/src/limits.ts`. Ao passar do limite, o app usa as perguntas do próprio jogo.
 
 ## Conforto dos jogadores
 - **Tela sempre acesa** na sala (`src/hooks/useWakeLock.ts`), para o celular do anfitrião não apagar e travar a partida.
-- **Voltar por outro aparelho/navegador:** quem entra com o mesmo apelido de alguém sem sinal há 45 s (`RECLAIM_AFTER_MS`) ocupa o lugar; o anfitrião junta os pontos e apaga o lugar antigo (`mergeReturningSeats` + `src/hooks/useSeatMerge.ts`). Não precisa mudar as regras do Firestore.
+- **Voltar por outro aparelho/navegador:** quem entra com o mesmo apelido de alguém sem sinal há 90 s (`RECLAIM_AFTER_MS`) ocupa o lugar; o anfitrião junta os pontos e apaga o lugar antigo (`mergeReturningSeats` + `src/hooks/useSeatMerge.ts`). Não precisa mudar as regras do Firestore.
 - **Perguntas adiantadas:** no lobby, o anfitrião já pede as perguntas da IA (`prefetchQuiz`), 2,5 s depois da última mudança na configuração. Ao começar, usa o que já chegou; se vier vazio, pede na hora.
 
 ## Bloco 2 (21/12/2026)
-- **Placar da noite:** campos `night` (pontos de partidas anteriores) e `wins` em cada jogador; `resetRoom` soma o placar da partida antes de zerar. Aparece no lobby entre partidas e no final a partir da 2ª partida (`src/components/NightBoard.tsx`).
-- **Reações rápidas:** botão 😀 no topo; `rooms/{código}/reactions/{uid}` (um documento por jogador, sobrescrito a cada emoji). Código em `src/services/reactions.ts` e `src/components/Reactions.tsx`.
+- **Placar da noite:** campos `night` (pontos de partidas anteriores) e `wins` em cada jogador; `resetRoom` soma o placar da partida antes de zerar. Aparece no lobby entre partidas e no final a partir da 2ª partida (`src/components/game/NightBoard.tsx`).
+- **Reações rápidas:** botão 😀 no topo; `rooms/{código}/reactions/{uid}` (um documento por jogador, sobrescrito a cada emoji). Código em `src/services/reactions.ts`, `src/hooks/useReactions.ts` e `src/components/room/Reaction*.tsx`.
 - **Quiz:** referência bíblica em destaque na revelação ("📖 Está em …"). Botão "Viu algum erro nesta pergunta?" grava em `flags/{id}` (coleção fora das salas); perguntas marcadas saem do baralho de todas as salas e entram na lista que a IA evita.
 - **Regras novas no `firestore.rules`:** `flags` e `reactions`. Precisam ser coladas no console. Sem elas, o jogo segue: as reações só aparecem no próprio celular e a marcação de erro fica só no aparelho.
 - **Layout:** celular primeiro; tablet com coluna mais larga; computador com lobby, revelação do quiz e tela final em duas colunas. Jogos de festa ficam numa coluna centralizada de até 2xl.
-- **Prévia:** `npm run dev` e abrir `/preview/preview.html?s=` com `home`, `lobbyquiz`, `quiz`, `reveal`, `tf`, `final`, `night`, `reactions`, `stop`, `voting`, `results`.
+- **Prévia:** `npm run dev` e abrir `/preview/preview.html?s=` com `home`, `lobby-<jogo>`, `quiz`, `reveal`, `tf`, `final`, `night`, `reactions`, `stop`, `voting`, `results`.
 
 ## Jogos
 Quiz Bíblico, Stop, Stop Relâmpago (`tecla`), Impostor, Quem sou eu? (`quemsou`), Verdade ou Mentira (`verdade`), Complete o versículo (`versiculo`).
@@ -47,14 +52,13 @@ Quiz Bíblico, Stop, Stop Relâmpago (`tecla`), Impostor, Quem sou eu? (`quemsou
   - Primeiro toca na letra, depois a palavra (opcional) e "Enviar".
   - 👎 Não vale: mais da metade dos outros jogadores derruba a palavra.
   - Janela de 6 s (`TECLA_CLOSING_MS`) para contestar a última palavra antes do placar.
-- **Call de voz:**
+- **Call de voz (desligada):** para voltar, `FEATURES.voice = true` e `VOICE_ENABLED = "true"` no Worker.
   - Cloudflare Realtime (SFU), app `pcd-games-voz`, mais TURN como reserva.
-  - Cliente em `src/lib/voice.ts` e `src/hooks/useVoice.ts`; interface em `src/components/VoiceBar.tsx`.
+  - Cliente em `src/features/voice/`.
   - O Worker faz o repasse (`action: 'calls'`, operações `ice`, `new_session`, `tracks_new`, `renegotiate`, `tracks_close`).
   - `?voicetest=1` liga um modo de teste com som sintético e eco do próprio áudio.
 
 ## Pendente
-- Testar a call com 2 ou mais celulares de verdade (o navegador de teste bloqueia WebRTC).
 - Testar o "Não vale" do Stop Relâmpago com várias pessoas.
 - Ideias para depois: Desenha e adivinha, Forca em equipe, APK.
 
@@ -63,4 +67,4 @@ Quiz Bíblico, Stop, Stop Relâmpago (`tecla`), Impostor, Quem sou eu? (`quemsou
 2. Enviar por PUT multipart para `/accounts/{id}/workers/scripts/gemini-helper`, com:
    - `keep_bindings: ["secret_text"]`;
    - `observability: { enabled: true }` (sem isso os logs desligam);
-   - as variáveis de texto listadas acima.
+   - as variáveis de texto listadas acima, `VOICE_ENABLED` e o binding `LIMITER` (Durable Object `UsageLimiter`). A migração `v1` já foi aplicada: não envie de novo.

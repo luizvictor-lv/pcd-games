@@ -1,0 +1,24 @@
+import { useEffect } from 'react'
+import { HeroCard } from '@/components/ui'
+import { sfx } from '@/lib/sound'
+import type { ImpostorPayload } from '@/types'
+
+export function RevealImpostor({ payload, uid, impostorName, impostorAvatar }: { payload: ImpostorPayload; uid: string; impostorName: string; impostorAvatar?: string }) {
+  const meImpostor = payload.impostorId === uid
+  useEffect(() => {
+    const iWon = meImpostor ? !payload.caught : !!payload.caught
+    if (iWon) sfx.correct()
+    else sfx.wrong()
+  }, [meImpostor, payload.caught])
+  return (
+    <HeroCard tone={payload.caught ? 'mint' : 'coral'}>
+      <span className="text-5xl">{impostorAvatar ?? '🤫'}</span>
+      <p className="text-lg font-semibold">O impostor era</p>
+      <p className="text-3xl font-extrabold">{meImpostor ? 'Você!' : impostorName}</p>
+      <p className="mt-1 text-xl font-extrabold">{payload.caught ? 'A turma descobriu! 🎉' : 'Ele enganou todo mundo! 😈'}</p>
+      <p className="font-semibold">
+        A palavra era <strong>{payload.word}</strong>
+      </p>
+    </HeroCard>
+  )
+}

@@ -8,9 +8,20 @@ FIREBASE_PROJECT_ID = "pcd-games-fa2f6"
 # Opcional: modelos em ordem de preferência, separados por vírgula
 GEMINI_MODEL = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash-lite"
 CLAUDE_MODEL = "claude-haiku-5-5"
+# Call de voz desligada. Para voltar: "true" aqui e FEATURES.voice no app
+VOICE_ENABLED = "false"
 # App de áudio (Cloudflare Realtime). A chave fica como Secret: CALLS_APP_SECRET
 CALLS_APP_ID = "913fb50c063ae2697ccdb71cc25d7892"
 # TURN (o token fica como Secret: TURN_KEY_TOKEN)
 TURN_KEY_ID = "dc202f9f477d25f2eb6d0879ebc4291d"
 
 # A chave NÃO fica aqui. Rode:  npx wrangler secret put GEMINI_API_KEY
+
+# Contador dos limites de uso da IA (worker/src/limits.ts)
+[[durable_objects.bindings]]
+name = "LIMITER"
+class_name = "UsageLimiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["UsageLimiter"]

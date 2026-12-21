@@ -79,7 +79,9 @@ export interface QuizPayload {
   options: string[]
   reformulated: boolean
   reference?: string
-  correct?: number // só aparece na revelação
+  // revelação
+  correct?: number
+  results?: Record<string, { ok: boolean; points: number }> // por jogador
 }
 
 export interface StopPayload {
@@ -115,7 +117,7 @@ export interface QuemSouPayload {
 }
 
 /** Carta secreta de cada jogador na rodada (só o dono lê). */
-export interface Card {
+export interface CardDoc {
   gr: string
   role: 'player' | 'impostor' | 'guesser' | 'helper'
   category?: string
@@ -165,8 +167,6 @@ export interface QuizAnswer {
   playerId: string
   selectedOption: number
   answeredAt: number
-  isCorrect?: boolean
-  points?: number
 }
 
 export type StopResult = 'valid' | 'duplicate' | 'invalid'

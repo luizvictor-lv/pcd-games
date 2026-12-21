@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
-import { mergeReturningSeats } from '../services/gameService'
-import { normalize } from '../data/stopData'
-import type { RoomState } from './useRoomState'
+import type { RoomState } from '@/hooks/useRoomState'
+import { normalize } from '@/lib/text'
+import { mergeReturningSeats } from '@/services/rooms'
 
 /** No aparelho do anfitrião: junta o lugar antigo de quem voltou por outro aparelho com o mesmo apelido. */
 export function useSeatMerge(state: RoomState) {
