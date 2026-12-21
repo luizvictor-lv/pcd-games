@@ -63,6 +63,8 @@ export interface TeclaPayload {
   current: string // de quem é a vez
   used: string[] // letras já usadas
   plays: TeclaPlay[]
+  // Rodada acabando: alguns segundos para contestar a última palavra
+  closing?: 'last' | 'letters'
   // revelação
   winners?: string[]
   reason?: 'last' | 'letters'

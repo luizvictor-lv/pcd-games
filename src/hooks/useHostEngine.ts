@@ -8,6 +8,7 @@ import {
   guessMatches,
   startNextRound,
   teclaApplyPlay,
+  teclaCloseRound,
   teclaTimeout,
   teclaVeto,
   HOST_TIMEOUT_MS,
@@ -99,7 +100,9 @@ export function useHostEngine(state: RoomState) {
         const p = room.currentPayload as TeclaPayload
         const mine = moves.find((m) => m.playerId === p.current)
         const play = (mine?.data.plays as Record<string, { letter?: string; word?: string }> | undefined)?.[String(p.turn)]
-        if (play) run(`tecla-play:${gr}:${p.turn}`, () => teclaApplyPlay(room, play))
+        if (p.closing) {
+          if (room.endsAt != null && now > room.endsAt + 300) run(`tecla-close:${gr}:${p.turn}:${p.plays.length}`, () => teclaCloseRound(room))
+        } else if (play) run(`tecla-play:${gr}:${p.turn}`, () => teclaApplyPlay(room, play))
         else if (room.endsAt != null && now > room.endsAt + 1200) run(`tecla-out:${gr}:${p.turn}`, () => teclaTimeout(room))
 
         // Contestação da última palavra: mais da metade dos outros jogadores precisa marcar "Não vale"

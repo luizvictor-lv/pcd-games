@@ -1294,6 +1294,34 @@ export const TECLA_LETTERS = STOP_LETTERS
 export const TECLA_PLAY_POINTS = 10
 export const TECLA_WIN_POINTS = 200
 export const TECLA_SURVIVE_POINTS = 100
+/** Segundos para contestar a última palavra antes de fechar a rodada. */
+export const TECLA_CLOSING_MS = 6000
+
+/** A rodada vai acabar: abre uma janela curta para alguém marcar "Não vale". */
+async function teclaStartClosing(room: Room, p: TeclaPayload, reason: 'last' | 'letters') {
+  const lastValid = [...p.plays].reverse().find((x) => !x.vetoed)
+  if (!lastValid) {
+    await teclaFinalize(room, p, reason)
+    return
+  }
+  const at = serverNow()
+  await updateDoc(roomRef(room.code), {
+    currentPayload: { ...p, closing: reason, current: '' },
+    startedAt: Timestamp.fromMillis(at),
+    endsAt: Timestamp.fromMillis(at + TECLA_CLOSING_MS),
+    durationMs: TECLA_CLOSING_MS,
+    updatedAt: serverTimestamp(),
+  })
+}
+
+/** Fim da janela de contestação: fecha a rodada. */
+export async function teclaCloseRound(room: Room) {
+  if (room.status !== 'playing') return
+  const p = room.currentPayload as TeclaPayload
+  if (!p.closing) return
+  const { closing, ...rest } = p
+  await teclaFinalize(room, { ...rest, current: '' }, closing)
+}
 
 async function startTeclaRound(room: Room, round: number) {
   const config = room.config as TeclaConfig
@@ -1348,6 +1376,7 @@ export function firstLetter(word: string): string {
 export async function teclaApplyPlay(room: Room, data: { letter?: unknown; word?: unknown }) {
   if (room.status !== 'playing') return
   const p = room.currentPayload as TeclaPayload
+  if (p.closing) return
   const config = room.config as TeclaConfig
   const letter = String(data.letter ?? '').toUpperCase()
   const word = String(data.word ?? '').trim().slice(0, 30)
@@ -1357,7 +1386,7 @@ export async function teclaApplyPlay(room: Room, data: { letter?: unknown; word?
   const used = [...p.used, letter]
   const plays = [...p.plays, play]
   if (used.length >= TECLA_LETTERS.length) {
-    await teclaFinalize(room, { ...p, used, plays }, 'letters')
+    await teclaStartClosing(room, { ...p, used, plays }, 'letters')
     return
   }
   const current = nextInOrder(p, p.alive, p.current)
@@ -1372,15 +1401,12 @@ export async function teclaApplyPlay(room: Room, data: { letter?: unknown; word?
 export async function teclaTimeout(room: Room) {
   if (room.status !== 'playing') return
   const p = room.currentPayload as TeclaPayload
+  if (p.closing) return
   const config = room.config as TeclaConfig
   const alive = p.alive.filter((id) => id !== p.current)
   const out = [...p.out, p.current]
-  if (alive.length <= 1 && p.order.length > 1) {
-    await teclaFinalize(room, { ...p, alive, out }, 'last')
-    return
-  }
-  if (!alive.length) {
-    await teclaFinalize(room, { ...p, alive, out }, 'last')
+  if ((alive.length <= 1 && p.order.length > 1) || !alive.length) {
+    await teclaStartClosing(room, { ...p, alive, out }, 'last')
     return
   }
   const current = nextInOrder(p, alive, p.current)
@@ -1402,7 +1428,20 @@ export async function teclaVeto(room: Room, turn: number) {
   const alive = p.alive.filter((id) => id !== play.playerId)
   const out = p.alive.includes(play.playerId) ? [...p.out, play.playerId] : p.out
   if (alive.length <= 1 && p.order.length > 1) {
-    await teclaFinalize(room, { ...p, alive, out, used, plays }, 'last')
+    // Sobrou só um (ou ninguém): fecha a rodada sem nova janela
+    const { closing: _c, ...rest } = p
+    await teclaFinalize(room, { ...rest, alive, out, used, plays, current: '' }, 'last')
+    return
+  }
+  if (p.closing) {
+    // A palavra derrubada liberou a letra e ainda há gente: o jogo continua
+    const { closing: _c, ...rest } = p
+    const current = nextInOrder(p, alive, play.playerId)
+    await updateDoc(roomRef(room.code), {
+      currentPayload: { ...rest, alive, out, used, plays, current, turn: p.turn + 1 },
+      ...teclaTiming((room.config as TeclaConfig).seconds),
+      updatedAt: serverTimestamp(),
+    })
     return
   }
   let current = p.current

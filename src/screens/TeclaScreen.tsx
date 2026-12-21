@@ -59,9 +59,16 @@ export function TeclaScreen({ state, uid }: { state: RoomState; uid: string }) {
           ) : (
             <TimerBar endsAt={room.endsAt} durationMs={room.durationMs} now={now} />
           )}
-          <TurnBanner name={byId(p.current)?.nickname ?? '…'} avatar={byId(p.current)?.avatar} mine={myTurn} />
+          {p.closing ? (
+            <div className="card animate-pop flex flex-col items-center gap-1 p-4 text-center !bg-sun" aria-live="polite">
+              <span className="text-xl font-extrabold">⏳ Fim da rodada!</span>
+              <span className="font-semibold">A última palavra vale? Se não valer, toque em 👎 Não vale agora.</span>
+            </div>
+          ) : (
+            <TurnBanner name={byId(p.current)?.nickname ?? '…'} avatar={byId(p.current)?.avatar} mine={myTurn} />
+          )}
           <LastPlay state={state} uid={uid} p={p} onError={setError} />
-          <Board state={state} uid={uid} p={p} myTurn={myTurn && !waiting} onError={setError} />
+          {!p.closing && <Board state={state} uid={uid} p={p} myTurn={myTurn && !waiting} onError={setError} />}
           <PlayersStrip state={state} p={p} />
         </>
       )}
