@@ -71,6 +71,7 @@ const screens: Record<string, () => JSX.Element> = {
   leave: () => <LeaveSheet room={base({ status: 'playing' }).room!} isHost leaving={false} onLeave={() => {}} onClose={() => {}} />,
   final: () => <FinalScreen state={base({ status: 'finished', game: 3 })} uid="me" onLeave={() => {}} />,
   night: () => <NightBoard players={players} meId="me" games={3} includeCurrent final />,
+  geral: () => <Game state={base({ gameType: 'geral', status: 'reveal', currentPayload: { kind: 'quiz', variant: 'geral', questionId: 'g1', question: 'Quantos corações tem um polvo?', options: ['1', '3', '2', '8'], reformulated: false, correct: 1, explain: 'Dois mandam sangue para as brânquias e um para o corpo.' } })} />,
   tf: () => <Game state={base({ gameType: 'verdade', status: 'reveal', currentPayload: { kind: 'quiz', variant: 'verdade', questionId: 'tf1', question: 'Jonas passou três dias e três noites dentro de um grande peixe.', options: ['Verdade', 'Mentira'], reformulated: false, correct: 0, explain: 'Jonas 1:17' } })} />,
   reactions: () => (
     <>

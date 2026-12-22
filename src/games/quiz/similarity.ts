@@ -23,7 +23,7 @@ export function sameSubject(a: Set<string>, b: Set<string>): boolean {
 
 // Personagens, lugares e histórias citados (nomes próprios), para não ter 2 perguntas da mesma história
 const COMMON_NAMES = new Set(
-  'deus senhor jesus cristo biblia israel testamento novo antigo espirito santo qual quem quantos quantas quanto como onde quando segundo verdade mentira pai filho'.split(' '),
+  'deus senhor jesus cristo biblia israel testamento novo antigo espirito santo qual quem quantos quantas quanto como onde quando segundo verdade mentira pai filho brasil brasileiro copa mundo terra sol oscar olimpiadas jogos estados unidos america europa sul norte segunda primeira guerra mundial rio'.split(' '),
 )
 
 // Histórias citadas sem nome próprio contam como o personagem principal

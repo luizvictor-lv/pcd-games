@@ -56,6 +56,9 @@ export async function validateStopWord(theme: string, letter: string, word: stri
   return { valid: r.valid, reason: r.reason, source: 'ai' }
 }
 
+/** Bíblico, conhecimentos gerais ou verdade/mentira. */
+export type QuizMode = 'quiz' | 'geral' | 'tf'
+
 export interface GeneratedQuestion {
   question: string
   options: string[] // a primeira é a correta
@@ -67,7 +70,7 @@ export async function generateQuiz(
   level: string,
   count: number,
   avoid: string[],
-  mode: 'quiz' | 'tf' = 'quiz',
+  mode: QuizMode = 'quiz',
   focus = '',
 ): Promise<GeneratedQuestion[]> {
   const r = await callHelper<{ questions: GeneratedQuestion[] }>(

@@ -1,7 +1,7 @@
-export type GameType = 'quiz' | 'stop' | 'verdade' | 'versiculo' | 'impostor' | 'quemsou' | 'tecla'
+export type GameType = 'quiz' | 'geral' | 'stop' | 'verdade' | 'versiculo' | 'impostor' | 'quemsou' | 'tecla'
 
 /** Jogos que usam o motor do quiz (pergunta + alternativas). */
-export const QUIZ_LIKE: GameType[] = ['quiz', 'verdade', 'versiculo']
+export const QUIZ_LIKE: GameType[] = ['quiz', 'geral', 'verdade', 'versiculo']
 export const isQuizLike = (t: GameType) => QUIZ_LIKE.includes(t)
 export type RoomStatus = 'lobby' | 'playing' | 'stopping' | 'voting' | 'reveal' | 'finished'
 
@@ -12,6 +12,7 @@ export interface QuizConfig {
   seconds: number
   useAI: boolean
   level?: QuizLevel
+  themes?: string[] // só no Quiz Geral
   used?: string[] // perguntas que já saíram nesta sala (para não repetir)
   deck?: string[] // ids das perguntas embaralhadas (definido ao iniciar)
 }
@@ -72,7 +73,7 @@ export interface TeclaPayload {
 
 export interface QuizPayload {
   kind: 'quiz'
-  variant?: 'quiz' | 'verdade' | 'versiculo'
+  variant?: 'quiz' | 'geral' | 'verdade' | 'versiculo'
   explain?: string // explicação mostrada na revelação (Verdade ou Mentira)
   questionId: string
   question: string

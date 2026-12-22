@@ -41,7 +41,7 @@ afterEach(() => {
 })
 
 describe('quem pontua e sai não trava a partida', () => {
-  for (const type of ['quiz', 'verdade', 'versiculo'] as const) {
+  for (const type of ['quiz', 'geral', 'verdade', 'versiculo'] as const) {
     it(type, async () => {
       await open(type)
       await act(() => submitQuizAnswer(roomNow(), 'ana', correct()))

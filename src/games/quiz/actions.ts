@@ -1,4 +1,5 @@
 import { collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore'
+import { GENERAL_BY_ID, GENERAL_QUESTIONS, GENERAL_THEMES } from '@/games/quiz/data/geralData'
 import { QUESTIONS_BY_ID, QUIZ_QUESTIONS } from '@/games/quiz/data/quizQuestions'
 import { TF_BY_ID, TF_STATEMENTS } from '@/games/quiz/data/verdadeData'
 import { VERSES, VERSES_BY_ID } from '@/games/quiz/data/versiculoData'
@@ -14,6 +15,10 @@ import type { Player, QuizConfig, QuizPayload, Room } from '@/types'
 
 export function defaultQuizConfig(): QuizConfig {
   return { rounds: 10, seconds: 20, useAI: true, level: 'misto' }
+}
+
+export function defaultGeralConfig(): QuizConfig {
+  return { rounds: 10, seconds: 20, useAI: true, level: 'misto', themes: GENERAL_THEMES }
 }
 
 export function defaultTFConfig(): QuizConfig {
@@ -44,6 +49,14 @@ export async function startQuizRound(room: Room, round: number) {
     explain = aiQ ? aiQ.reference ?? '' : local.explain
     options = ['Verdade', 'Mentira']
     correct = truth ? 0 : 1
+  } else if (type === 'geral') {
+    const q = GENERAL_BY_ID.get(qid) ?? GENERAL_QUESTIONS[Math.floor(Math.random() * GENERAL_QUESTIONS.length)]
+    const all = aiQ ? aiQ.options : q.options
+    const order = shuffle(all.map((_, i) => i))
+    options = order.map((i) => all[i])
+    correct = order.indexOf(0)
+    question = aiQ ? aiQ.question : q.question
+    explain = aiQ ? aiQ.reference ?? '' : q.note
   } else if (type === 'versiculo') {
     const v = VERSES_BY_ID.get(qid) ?? VERSES[Math.floor(Math.random() * VERSES.length)]
     const all = [v.end, ...v.wrong]
@@ -71,7 +84,7 @@ export async function startQuizRound(room: Room, round: number) {
 
   const payload: QuizPayload = {
     kind: 'quiz',
-    variant: type === 'verdade' ? 'verdade' : type === 'versiculo' ? 'versiculo' : 'quiz',
+    variant: type === 'geral' || type === 'verdade' || type === 'versiculo' ? type : 'quiz',
     questionId: qid,
     question,
     options,

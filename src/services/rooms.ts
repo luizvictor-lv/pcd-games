@@ -55,6 +55,7 @@ export async function createRoom(gameType: GameType, config: Room['config'], nic
   const user = await ensureUser()
   const db = getDb()
 
+  let asType = gameType
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = randomCode()
     const ref = roomRef(code)
@@ -62,8 +63,8 @@ export async function createRoom(gameType: GameType, config: Room['config'], nic
       const existing = await tx.get(ref)
       if (existing.exists()) return false
       tx.set(ref, {
-        gameType,
-        config,
+        gameType: asType,
+        config: asType === gameType ? config : RULES[asType].defaultConfig(),
         status: 'lobby',
         game: 0,
         currentRound: 0,
@@ -77,8 +78,14 @@ export async function createRoom(gameType: GameType, config: Room['config'], nic
         updatedAt: serverTimestamp(),
       })
       return true
+    }).catch((e) => {
+      // As regras publicadas podem ainda não conhecer um jogo novo: cria como quiz e troca em seguida
+      if (asType === 'quiz' || !String((e as { code?: string })?.code).includes('permission-denied')) throw e
+      asType = 'quiz'
+      return false
     })
     if (!created) continue
+    if (asType !== gameType) await updateDoc(ref, { gameType, config })
     await createPlayerDoc(code, user.uid, nick)
     const session = { code, uid: user.uid, nickname: nick }
     saveSession(session)

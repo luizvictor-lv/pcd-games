@@ -20,6 +20,7 @@ const PAIR = { below: 2, text: 'Esse jogo precisa de pelo menos 2 pessoas (dá p
 /** Jogos na ordem em que aparecem na tela inicial. */
 export const GAMES: GameInfo[] = [
   { type: 'quiz', emoji: '📖', color: 'bg-sky', title: 'Quiz Bíblico', text: 'Múltipla escolha. Quem acerta mais rápido leva mais pontos.', minPlayers: 1, fewPlayers: SOLO, layout: 'wide' },
+  { type: 'geral', emoji: '🌎', color: 'bg-mint', title: 'Quiz Geral', text: 'Filmes, esportes, música, Brasil e mais. Não precisa conhecer a Bíblia.', minPlayers: 1, fewPlayers: SOLO, layout: 'wide' },
   { type: 'stop', emoji: '✋', color: 'bg-coral', title: 'Stop', text: 'Sorteia a letra, todo mundo escreve e a turma vota.', minPlayers: 1, fewPlayers: SOLO, layout: 'narrow' },
   { type: 'tecla', emoji: '⚡', color: 'bg-coral', title: 'Stop Relâmpago', text: 'Um tema por rodada. Na sua vez, escolha uma letra livre e diga uma palavra em 10s. Quem travar sai.', minPlayers: 1, fewPlayers: PAIR, layout: 'narrow' },
   { type: 'impostor', emoji: '🤫', color: 'bg-ink', title: 'Impostor', text: 'Todos sabem a palavra, menos um. Dê dicas e descubra quem é.', minPlayers: 3, fewPlayers: { below: 3, text: 'O Impostor precisa de pelo menos 3 pessoas (melhor com 4 ou mais).' }, layout: 'narrow' },

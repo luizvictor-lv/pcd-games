@@ -206,7 +206,7 @@ interface GenQ {
   reference?: string
 }
 
-function cleanQuestions(raw: unknown, count: number): GenQ[] {
+function cleanQuestions(raw: unknown, count: number, refMax = 40): GenQ[] {
   const list = (raw as { questions?: unknown[] })?.questions ?? []
   const out: GenQ[] = []
   for (const item of list) {
@@ -217,7 +217,7 @@ function cleanQuestions(raw: unknown, count: number): GenQ[] {
     if (question.length < 10 || question.length > 220 || !correct || wrong.length < 3) continue
     const options = [correct, ...wrong.slice(0, 3)].map((o) => o.slice(0, 80))
     if (new Set(options.map((o) => o.toLowerCase())).size !== 4) continue
-    out.push({ question, options, reference: String(q.reference ?? '').slice(0, 40) })
+    out.push({ question, options, reference: String(q.reference ?? '').slice(0, refMax) })
     if (out.length >= count) break
   }
   return out
@@ -311,6 +311,25 @@ ${avoid.length ? `Não repita nenhum destes fatos já usados (nem com outras pal
   return json({ ok: true, questions })
 }
 
+const GENERAL_LEVEL_TEXT: Record<string, string> = {
+  facil: 'FÁCIL: coisas que quase todo brasileiro sabe.',
+  medio: 'MÉDIO: conhecimento de quem acompanha o assunto de vez em quando.',
+  dificil: 'DIFÍCIL: detalhes que só quem gosta do assunto lembra.',
+  impossivel: 'IMPOSSÍVEL: detalhes muito específicos, mas com resposta certa e bem documentada.',
+  misto: 'MISTURADO: varie entre fácil, médio e difícil, com mais fáceis e médias.',
+}
+
+const GENERAL_SYSTEM = `Você cria perguntas de quiz de conhecimentos gerais em português do Brasil para uma roda de amigos de todas as idades.
+Regras obrigatórias:
+- Use só fatos bem documentados e que não mudam com o tempo. Nada de "atual", "último", "mais recente", recorde que pode cair ou quem ocupa um cargo hoje.
+- Cada pergunta tem UMA resposta correta inequívoca e 3 alternativas erradas plausíveis do mesmo tipo.
+- Prefira assuntos conhecidos no Brasil.
+- Conteúdo para toda a família: nada de sexo, violência pesada, bebida, política partidária ou religião.
+- Perguntas curtas (até 160 caracteres), sem "não", sem pegadinha e sem citar a resposta no enunciado.
+- "reference" é uma curiosidade verdadeira e curta sobre a resposta (até 110 caracteres).
+- Antes de responder, confira cada pergunta: se tiver qualquer dúvida sobre a resposta, descarte-a.
+Responda só com JSON no formato {"questions":[{"question":"...","correct":"...","wrong":["...","...","..."],"reference":"..."}]}`
+
 async function generateQuiz(env: Env, body: Record<string, unknown>, allow: Allow) {
   if (body.mode === 'tf') return generateStatements(env, body, allow)
   const level = String(body.level ?? 'misto')
@@ -318,7 +337,10 @@ async function generateQuiz(env: Env, body: Record<string, unknown>, allow: Allo
   const avoid = Array.isArray(body.avoid) ? body.avoid.map((a) => String(a).slice(0, 120)).slice(0, 120) : []
   const focus = String(body.focus ?? '').slice(0, 160)
 
-  const system = `Você cria perguntas de quiz bíblico em português do Brasil para um jogo entre amigos da igreja.
+  const general = body.mode === 'geral'
+  const levels = general ? GENERAL_LEVEL_TEXT : LEVEL_TEXT
+
+  const system = general ? GENERAL_SYSTEM : `Você cria perguntas de quiz bíblico em português do Brasil para um jogo entre amigos da igreja.
 Regras obrigatórias:
 - Use apenas fatos que estão claramente no texto bíblico (tradições protestantes, ARA/NVI). Nada de tradição, lenda ou opinião.
 - Cada pergunta tem UMA resposta correta inequívoca e 3 alternativas erradas plausíveis do mesmo tipo (ex.: todas nomes de reis, todas números).
@@ -329,13 +351,13 @@ Regras obrigatórias:
 Responda só com JSON no formato {"questions":[{"question":"...","correct":"...","wrong":["...","...","..."],"reference":"..."}]}`
 
   const prompt = `Crie ${count} perguntas diferentes entre si.
-Nível: ${LEVEL_TEXT[level] ?? LEVEL_TEXT.misto}
-${focus ? `Foque em: ${focus}.` : 'Varie bem os livros (Antigo e Novo Testamento) e os assuntos.'}
+Nível: ${levels[level] ?? levels.misto}
+${focus ? `${general ? 'Use só estes temas, bem distribuídos' : 'Foque em'}: ${focus}.` : 'Varie bem os assuntos.'}
 Fuja das perguntas mais óbvias e batidas; cada pergunta sobre um fato diferente.
 ${avoid.length ? `Não repita nenhum destes fatos já usados (nem com outras palavras):\n- ${avoid.join('\n- ')}` : ''}`
 
   const questions = await generateWithReserve(env, allow, {
-    name: 'quiz',
+    name: general ? 'geral' : 'quiz',
     system,
     prompt,
     schema: {
@@ -357,7 +379,7 @@ ${avoid.length ? `Não repita nenhum destes fatos já usados (nem com outras pal
       },
       required: ['questions'],
     },
-    clean: (raw) => cleanQuestions(raw, count),
+    clean: (raw) => cleanQuestions(raw, count, general ? 160 : 40),
   })
   return json({ ok: true, questions })
 }

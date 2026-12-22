@@ -1,17 +1,11 @@
 import { SettingsCard } from '@/components/game/SettingsCard'
 import { Stepper, Toggle } from '@/components/ui'
+import { LevelPicker } from '@/games/quiz/LevelPicker'
 import { QUIZ_QUESTIONS } from '@/games/quiz/data/quizQuestions'
 import type { GameSettingsProps } from '@/games/types'
 import { aiAvailable } from '@/services/aiService'
-import type { QuizConfig, QuizLevel } from '@/types'
+import type { QuizConfig } from '@/types'
 
-const LEVELS: { id: QuizLevel; label: string; on: string }[] = [
-  { id: 'facil', label: 'Fácil', on: 'bg-mint' },
-  { id: 'medio', label: 'Médio', on: 'bg-sky' },
-  { id: 'dificil', label: 'Difícil', on: 'bg-sun' },
-  { id: 'impossivel', label: 'Impossível 💀', on: 'bg-coral text-paper' },
-  { id: 'misto', label: 'Misturado (todos os níveis)', on: 'bg-ink text-paper col-span-2' },
-]
 const MAX_ROUNDS = 30
 
 export function QuizSettings({ config, editable, onChange }: GameSettingsProps<QuizConfig>) {
@@ -27,23 +21,12 @@ export function QuizSettings({ config, editable, onChange }: GameSettingsProps<Q
         disabled={!editable}
         onChange={(rounds) => onChange({ ...config, rounds })}
       />
-      <div>
-        <p className="mb-2 font-semibold">Nível</p>
-        <div className="grid grid-cols-2 gap-1.5">
-          {LEVELS.map((l) => (
-            <button
-              key={l.id}
-              disabled={!editable}
-              onClick={() => onChange({ ...config, level: l.id })}
-              aria-pressed={level === l.id}
-              className={`chip !rounded-lg !px-2 py-2 text-center text-sm transition ${level === l.id ? l.on : 'bg-paper text-soft'} ${l.id === 'misto' ? 'col-span-2' : ''}`}
-            >
-              {l.label}
-            </button>
-          ))}
-        </div>
-        {level === 'impossivel' && <p className="mt-1.5 text-sm text-soft">Só para quem lê a Bíblia de capa a capa. 😅</p>}
-      </div>
+      <LevelPicker
+        level={level}
+        disabled={!editable}
+        impossibleHint="Só para quem lê a Bíblia de capa a capa. 😅"
+        onChange={(l) => onChange({ ...config, level: l })}
+      />
       <Stepper
         label="Tempo por pergunta"
         value={config.seconds}

@@ -34,6 +34,7 @@ Fonte Bricolage Grotesque. Sons por WebAudio (`src/lib/sound.ts`).
 - **Anfitrião fora do app** (`src/services/presence.ts`): `ownerUid` é o dono da sala e `hostUid` é quem comanda agora. No meio da partida, ao sair da tela, o comando passa na hora (`handOver`) e volta quando o dono retorna (`giveBack`).
 - **Remover jogador** (`PlayersSheet`): fica em `rooms.removed` e não entra de novo até o anfitrião deixar.
 - **Entrar com a partida encerrada** e **marcação de erro por 2 pessoas** (`FLAGS_TO_REMOVE`; documento `flags/{pergunta}~{uid}`).
+- **Quiz Geral** (`geral`): temas fora da Bíblia, no mesmo motor do quiz. Perguntas prontas em `src/games/quiz/data/geralData.ts` (126, em 9 temas); as novas usam `mode: "geral"` no Worker. A regra de criação de sala no `firestore.rules` já inclui o jogo; enquanto não for publicada, o app cria a sala como quiz e troca em seguida.
 - **Prévia do link** (WhatsApp): etiquetas `og:` no `index.html` e imagem `public/convite-1.jpg`.
 - **Complete o versículo:** 90 itens, conferidos com o texto da Almeida.
 - As regras do Firestore mudaram: publicar `firestore.rules` no console.

@@ -3,6 +3,7 @@ import { ImpostorSettings } from '@/games/impostor/ImpostorSettings'
 import { QuemSouScreen } from '@/games/quemsou/QuemSouScreen'
 import { QuemSouSettings } from '@/games/quemsou/QuemSouSettings'
 import { QuizScreen } from '@/games/quiz/QuizScreen'
+import { GeralSettings } from '@/games/quiz/GeralSettings'
 import { QuizSettings } from '@/games/quiz/QuizSettings'
 import { VerdadeSettings, VersiculoSettings } from '@/games/quiz/QuickSettings'
 import { StopScreen } from '@/games/stop/StopScreen'
@@ -15,6 +16,7 @@ import type { GameType } from '@/types'
 /** Telas de cada jogo: a partida e as regras no lobby. */
 export const VIEWS: Record<GameType, GameViews> = {
   quiz: { Screen: QuizScreen, Settings: QuizSettings },
+  geral: { Screen: QuizScreen, Settings: GeralSettings },
   verdade: { Screen: QuizScreen, Settings: VerdadeSettings },
   versiculo: { Screen: QuizScreen, Settings: VersiculoSettings },
   stop: { Screen: StopScreen, Settings: StopSettings },
