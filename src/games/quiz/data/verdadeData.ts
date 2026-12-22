@@ -34,7 +34,7 @@ export const TF_STATEMENTS: TFStatement[] = [
   { id: 'v25', truth: true, text: 'Gideão pediu um sinal a Deus usando uma porção de lã.', explain: 'Juízes 6:37' },
   { id: 'v26', truth: false, text: 'A Bíblia diz que "o dinheiro é a raiz de todos os males".', explain: 'O texto fala do "amor ao dinheiro" (1 Timóteo 6:10).' },
   { id: 'v27', truth: true, text: 'Pedro andou sobre as águas por um momento.', explain: 'Mateus 14:29' },
-  { id: 'v28', truth: false, text: 'Todos os animais entraram na arca de dois em dois.', explain: 'Dos animais limpos entraram sete pares (Gênesis 7:2).' },
+  { id: 'v28b', truth: false, text: 'Noé levou só um casal de cada animal para a arca.', explain: 'Dos animais limpos, Deus mandou levar mais (Gênesis 7:2).' },
   { id: 'v29', truth: true, text: 'Judas traiu Jesus por trinta moedas de prata.', explain: 'Mateus 26:15' },
   { id: 'v30', truth: false, text: 'A Bíblia diz o nome dos pais de Maria, mãe de Jesus.', explain: 'Os nomes Joaquim e Ana vêm da tradição, não da Bíblia.' },
   { id: 'v31', truth: true, text: 'Rute era moabita.', explain: 'Rute 1:4' },

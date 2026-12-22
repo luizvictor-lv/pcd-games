@@ -64,6 +64,14 @@ export function QuizScreen({ state, uid }: GameScreenProps) {
     >
       <div className="flex flex-col gap-4">
         <RoundHeader room={room} label={VARIANTS[payload.variant ?? 'quiz'].label} />
+        {/* No topo, para o botão "Pronto" nunca cobrir o resultado */}
+        {reveal && (
+          <AnswerResult
+            answered={chosen != null}
+            result={result}
+            correctText={payload.correct != null ? payload.options[payload.correct] : undefined}
+          />
+        )}
         {!reveal && <RoundTimer room={room} now={now} waitLeft={waitLeft} />}
         <QuestionCard payload={payload} reveal={reveal}>
           {reveal && <ReportQuestion room={room} uid={uid} onError={setError} />}
@@ -99,8 +107,8 @@ export function QuizScreen({ state, uid }: GameScreenProps) {
       </div>
 
       {reveal && (
-        <div className="flex flex-col gap-4 lg:sticky lg:top-4">
-          <AnswerResult answered={chosen != null} result={result} />
+        // "contents" no celular: o botão "Pronto" fica preso embaixo da tela inteira, não só desta coluna
+        <div className="contents lg:sticky lg:top-4 lg:flex lg:flex-col lg:gap-4">
           <ScoreCard state={state} uid={uid} deltas={deltas} limit={8} />
           <ReadyBar state={state} uid={uid} />
         </div>
