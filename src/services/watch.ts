@@ -18,6 +18,9 @@ export function toRoom(s: DocumentSnapshot<DocumentData>): Room | null {
     endsAt: ms(d.endsAt),
     durationMs: d.durationMs ?? 0,
     hostUid: d.hostUid,
+    ownerUid: d.ownerUid,
+    configs: d.configs ?? {},
+    removed: d.removed ?? {},
     createdAt: ms(d.createdAt) ?? 0,
   }
 }

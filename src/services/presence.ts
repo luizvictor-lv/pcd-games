@@ -1,5 +1,6 @@
-import { doc, getDocFromServer, serverTimestamp, Timestamp, updateDoc } from 'firebase/firestore'
+import { doc, getDocFromServer, serverTimestamp, Timestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { serverNow, setClockOffset } from '@/lib/clock'
+import { getDb } from '@/lib/firebase'
 import { ms, playersCol, roomRef } from '@/services/refs'
 import type { Player, Room, Session } from '@/types'
 
@@ -53,9 +54,37 @@ export async function sendBeat(session: Session) {
   }
 }
 
+const awayMark = () => ({ lastSeen: Timestamp.fromMillis(serverNow() - ONLINE_TIMEOUT_MS + AWAY_GRACE_MS) })
+
 /** Saiu da tela do jogo: o sinal vence logo, sem precisar de avisos frequentes. */
 export async function sendAway(session: Session) {
-  await updateDoc(myRef(session), { lastSeen: Timestamp.fromMillis(serverNow() - ONLINE_TIMEOUT_MS + AWAY_GRACE_MS) })
+  await updateDoc(myRef(session), awayMark())
+}
+
+/** Quem pode comandar no lugar do anfitrião: o primeiro a chegar entre os que estão com o jogo aberto. */
+export function standIn(room: Room, players: Player[], now = serverNow()): Player | undefined {
+  // Quem saiu da tela tem o sinal envelhecido de propósito, então fica de fora
+  return onlinePlayers(players, now).find((p) => p.id !== room.hostUid && now - p.lastSeen < PLAYER_BEAT_MS + 10_000)
+}
+
+/** O anfitrião saiu do app no meio da partida: passa o comando na hora, para o jogo não parar. */
+export async function handOver(session: Session, room: Room, players: Player[]) {
+  const next = standIn(room, players)
+  if (!next) return
+  const batch = writeBatch(getDb())
+  batch.update(roomRef(session.code), { hostUid: next.id, updatedAt: serverTimestamp() })
+  batch.update(myRef(session), awayMark())
+  await batch.commit()
+}
+
+/** O dono da sala voltou depois que comecei a comandar? */
+export function ownerIsBack(room: Room, players: Player[], commandingSince: number): boolean {
+  const owner = players.find((p) => p.id === room.ownerUid)
+  return !!owner && owner.lastSeen > commandingSince
+}
+
+export async function giveBack(room: Room) {
+  await updateDoc(roomRef(room.code), { hostUid: room.ownerUid, updatedAt: serverTimestamp() })
 }
 
 /** O anfitrião sumiu? */

@@ -18,12 +18,13 @@ service cloud.firestore {
     }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
-    // Perguntas marcadas como erradas: não saem mais em nenhuma sala
+    // Perguntas marcadas como erradas: um documento por pessoa ("pergunta~uid"); com 2 pessoas, a pergunta sai do jogo
     match /flags/{fid} {
       allow read: if signedIn();
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['type', 'qid', 'text', 'by', 'at'])
         && request.resource.data.by == request.auth.uid
+        && fid.size() <= 200 && fid.matches('[^~]+~' + request.auth.uid)
         && request.resource.data.at == request.time
         && request.resource.data.type is string
         && request.resource.data.qid is string && request.resource.data.qid.size() <= 60
@@ -65,7 +66,7 @@ service cloud.firestore {
         allow read: if signedIn();
         allow create: if signedIn()
           && pid == request.auth.uid
-          && roomDoc(code).status != 'finished'
+          && !(request.auth.uid in roomDoc(code).get('removed', {}))
           && request.resource.data.keys().hasOnly(['nickname', 'score', 'joinedAt', 'lastSeen', 'avatar'])
           && (!('avatar' in request.resource.data) || (request.resource.data.avatar is string && request.resource.data.avatar.size() <= 16))
           && request.resource.data.score == 0

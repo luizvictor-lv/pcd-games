@@ -1,6 +1,6 @@
 # PCD Games: como retomar
 
-Guia rápido do estado do projeto (atualizado em 21/12/2026). Padrão do código e como criar um jogo: `ARQUITETURA.md`.
+Guia rápido do estado do projeto (atualizado em 22/12/2026). Padrão do código e como criar um jogo: `ARQUITETURA.md`.
 
 ## Onde está cada coisa
 - **Site:** https://luizvictor-lv.github.io/pcd-games/ (push na `main` publica sozinho pelo GitHub Actions)
@@ -27,7 +27,14 @@ Fonte Bricolage Grotesque. Sons por WebAudio (`src/lib/sound.ts`).
 - **Trava ao sair:** pontos sempre por `addPoints` (`src/services/players.ts`), que ignora quem saiu.
 - **Leituras do Firebase** (grátis: 50 mil por dia): presença com avisos mais raros (`src/services/presence.ts`) e só o anfitrião recebe as respostas de todos (`src/hooks/useRoomState.ts`).
 - **Call de voz desligada** (`src/config/features.ts`). O código continua em `src/features/voice`.
-- **Limites da IA:** `worker/src/limits.ts`. Ao passar do limite, o app usa as perguntas do próprio jogo.
+- **Limites da IA:** `worker/src/limits.ts`. Ordem: Claude, depois Gemini (limite próprio), depois as perguntas do jogo.
+
+## Melhorias de 22/12/2026
+- **Trocar de jogo sem sair da sala** (`changeGame` e `resetRoom` em `src/services/rooms.ts`): no lobby e no fim da partida. A configuração de cada jogo fica em `rooms.configs`.
+- **Anfitrião fora do app** (`src/services/presence.ts`): `ownerUid` é o dono da sala e `hostUid` é quem comanda agora. No meio da partida, ao sair da tela, o comando passa na hora (`handOver`) e volta quando o dono retorna (`giveBack`).
+- **Remover jogador** (`PlayersSheet`): fica em `rooms.removed` e não entra de novo até o anfitrião deixar.
+- **Entrar com a partida encerrada** e **marcação de erro por 2 pessoas** (`FLAGS_TO_REMOVE`; documento `flags/{pergunta}~{uid}`).
+- As regras do Firestore mudaram: publicar `firestore.rules` no console.
 
 ## Conforto dos jogadores
 - **Tela sempre acesa** na sala (`src/hooks/useWakeLock.ts`), para o celular do anfitrião não apagar e travar a partida.
@@ -37,7 +44,7 @@ Fonte Bricolage Grotesque. Sons por WebAudio (`src/lib/sound.ts`).
 ## Bloco 2 (21/12/2026)
 - **Placar da noite:** campos `night` (pontos de partidas anteriores) e `wins` em cada jogador; `resetRoom` soma o placar da partida antes de zerar. Aparece no lobby entre partidas e no final a partir da 2ª partida (`src/components/game/NightBoard.tsx`).
 - **Reações rápidas:** botão 😀 no topo; `rooms/{código}/reactions/{uid}` (um documento por jogador, sobrescrito a cada emoji). Código em `src/services/reactions.ts`, `src/hooks/useReactions.ts` e `src/components/room/Reaction*.tsx`.
-- **Quiz:** referência bíblica em destaque na revelação ("📖 Está em …"). Botão "Viu algum erro nesta pergunta?" grava em `flags/{id}` (coleção fora das salas); perguntas marcadas saem do baralho de todas as salas e entram na lista que a IA evita.
+- **Quiz:** referência bíblica em destaque na revelação ("📖 Está em …"). Botão "Viu algum erro nesta pergunta?" grava em `flags/{id}` (coleção fora das salas); perguntas marcadas por 2 pessoas saem do baralho de todas as salas e entram na lista que a IA evita.
 - **Regras novas no `firestore.rules`:** `flags` e `reactions`. Precisam ser coladas no console. Sem elas, o jogo segue: as reações só aparecem no próprio celular e a marcação de erro fica só no aparelho.
 - **Layout:** celular primeiro; tablet com coluna mais larga; computador com lobby, revelação do quiz e tela final em duas colunas. Jogos de festa ficam numa coluna centralizada de até 2xl.
 - **Prévia:** `npm run dev` e abrir `/preview/preview.html?s=` com `home`, `lobby-<jogo>`, `quiz`, `reveal`, `tf`, `final`, `night`, `reactions`, `stop`, `voting`, `results`.

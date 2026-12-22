@@ -145,7 +145,13 @@ export interface Room {
   startedAt: number | null
   endsAt: number | null
   durationMs: number
-  hostUid: string
+  hostUid: string // quem comanda agora (o celular que roda o motor)
+  /** Dono da sala. Se ele sair do app, outra pessoa comanda até ele voltar. */
+  ownerUid?: string
+  /** Configuração guardada de cada jogo já usado na sala. */
+  configs?: Partial<Record<GameType, Room['config']>>
+  /** Pessoas tiradas pelo anfitrião (uid -> apelido). Não entram de novo. */
+  removed?: Record<string, string>
   createdAt: number
 }
 

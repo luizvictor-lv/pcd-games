@@ -11,12 +11,14 @@ export function RoomHeader({
   count,
   isHost,
   onReact,
+  onPlayers,
   onLeave,
 }: {
   room: Room
   count: number
   isHost: boolean
   onReact: (emoji: string) => void
+  onPlayers: () => void
   onLeave: () => void
 }) {
   const muted = useMuted()
@@ -25,13 +27,18 @@ export function RoomHeader({
       <span className="hidden min-[380px]:inline-flex">
         <Logo size="sm" />
       </span>
-      <div className="min-w-0 flex-1 sm:pl-1">
-        <p className="truncate text-lg leading-tight font-extrabold">{gameInfo(room.gameType).title}</p>
-        <p className="truncate text-sm font-medium text-paper/80">
-          Sala {room.code}, {count} {count === 1 ? 'pessoa' : 'pessoas'}
-          {isHost ? ', você comanda 👑' : ''}
-        </p>
-      </div>
+      <button onClick={onPlayers} className="min-w-0 flex-1 text-left sm:pl-1" aria-label="Ver quem está na sala">
+        <span className="block truncate text-lg leading-tight font-extrabold">{gameInfo(room.gameType).title}</span>
+        <span className="block truncate text-sm font-medium text-paper/80">
+          {room.code} · <span className="underline underline-offset-2">👥 {count}</span>
+          {isHost && (
+            <>
+              {' · 👑'}
+              <span className="hidden sm:inline"> você comanda</span>
+            </>
+          )}
+        </span>
+      </button>
       <ReactionButton onSend={onReact} />
       <button
         onClick={() => setMuted(!muted)}

@@ -9,9 +9,11 @@ import { DurableObject } from 'cloudflare:workers'
  * - perDay: soma de todo mundo; é o teto de gasto
  */
 export const LIMITS = {
-  // Gerar perguntas (IA paga). Uma partida usa até 4 pedidos.
+  // Gerar perguntas com a IA principal (Claude, paga). Uma partida usa até 4 pedidos.
   generate: { perMinute: 16, perUserDay: 120, perIpDay: 200, perDay: 400 },
-  // Tarefas pequenas: conferir palavra do Stop, variar o texto de uma pergunta
+  // Gerar perguntas com a reserva (Gemini), quando a principal falha ou chega ao limite
+  reserve: { perMinute: 16, perUserDay: 120, perIpDay: 200, perDay: 400 },
+  // Tarefas pequenas, sempre no Gemini: conferir palavra do Stop, variar o texto de uma pergunta
   small: { perMinute: 150, perUserDay: 1500, perIpDay: 2500, perDay: 5000 },
 } as const
 

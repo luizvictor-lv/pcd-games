@@ -10,6 +10,7 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore'
+import { RULES } from '@/games/rules'
 import { serverNow } from '@/lib/clock'
 import { ensureUser, getDb } from '@/lib/firebase'
 import { normalize } from '@/lib/text'
@@ -71,6 +72,7 @@ export async function createRoom(gameType: GameType, config: Room['config'], nic
         endsAt: null,
         durationMs: 0,
         hostUid: user.uid,
+        ownerUid: user.uid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       })
@@ -94,7 +96,7 @@ export async function joinRoom(rawCode: string, nickname: string): Promise<Sessi
   const roomSnap = await getDoc(roomRef(code))
   const room = toRoom(roomSnap)
   if (!room) throw new GameError('Sala não encontrada. Confira o código.')
-  if (room.status === 'finished') throw new GameError('Essa partida já terminou.')
+  if (room.removed?.[user.uid]) throw new GameError('O anfitrião tirou você desta sala.')
 
   const players = await getDocs(playersCol(code))
   const mine = players.docs.find((p) => p.id === user.uid)
@@ -106,7 +108,15 @@ export async function joinRoom(rawCode: string, nickname: string): Promise<Sessi
     const now = serverNow()
     const busy = same.some((p) => now - (ms(p.data().lastSeen) ?? 0) < RECLAIM_AFTER_MS)
     if (busy) throw new GameError('Esse apelido já está na sala. Escolha outro. Se for você em outro celular, tente de novo em 1 minuto.')
-    await createPlayerDoc(code, user.uid, nick)
+    try {
+      await createPlayerDoc(code, user.uid, nick)
+    } catch (e) {
+      // Regras antigas do Firestore não deixam entrar com a partida encerrada
+      if (room.status === 'finished' && String((e as { code?: string })?.code).includes('permission-denied')) {
+        throw new GameError('A partida acabou agora. Tente de novo quando o anfitrião tocar em "Jogar de novo".')
+      }
+      throw e
+    }
   } else if (mine.data().avatar !== myAvatar()) {
     updateDoc(mine.ref, { avatar: myAvatar() }).catch(() => {})
   }
@@ -134,7 +144,8 @@ export const RECLAIM_AFTER_MS = ONLINE_TIMEOUT_MS
  * Só o anfitrião: quando alguém volta à sala por outro aparelho/navegador com o mesmo apelido,
  * passa os pontos do lugar antigo (sem sinal) para o novo e apaga o antigo.
  */
-export async function mergeReturningSeats(code: string, players: Player[]): Promise<number> {
+export async function mergeReturningSeats(room: Room, players: Player[]): Promise<number> {
+  const { code } = room
   const now = serverNow()
   const groups = new Map<string, Player[]>()
   for (const p of players) {
@@ -153,6 +164,8 @@ export async function mergeReturningSeats(code: string, players: Player[]): Prom
     for (const k of ['score', 'night', 'wins'] as const) if (sum(k)) carry[k] = increment(sum(k))
     if (Object.keys(carry).length) batch.update(doc(playersCol(code), newest.id), carry)
     for (const p of old) batch.delete(doc(playersCol(code), p.id))
+    // O dono voltou por outro celular: continua dono
+    if (old.some((p) => p.id === room.ownerUid)) batch.update(roomRef(code), { ownerUid: newest.id })
     merged += old.length
   }
   if (merged) await batch.commit()
@@ -171,7 +184,11 @@ export async function leaveRoom(session: Session, room: Room | null, players: Pl
       }
       // Passa o comando para quem está na sala agora, não para quem já sumiu
       const next = onlinePlayers(others)[0] ?? others[0]
-      await updateDoc(roomRef(session.code), { hostUid: next.id, updatedAt: serverTimestamp() })
+      await updateDoc(roomRef(session.code), {
+        hostUid: next.id,
+        ...(room.ownerUid === session.uid ? { ownerUid: next.id } : {}),
+        updatedAt: serverTimestamp(),
+      })
     }
     await deleteDoc(doc(playersCol(session.code), session.uid))
   } catch {
@@ -183,8 +200,39 @@ export async function updateConfig(code: string, config: Room['config']) {
   await updateDoc(roomRef(code), { config, updatedAt: serverTimestamp() })
 }
 
-/** Volta ao lobby com placar zerado (jogar de novo). Os pontos vão para o placar da noite. */
-export async function resetRoom(room: Room, players: Player[]) {
+/** Campos da sala ao trocar de jogo. A configuração do jogo anterior fica guardada para quando ele voltar. */
+function gameFields(room: Room, type: GameType) {
+  if (type === room.gameType) return {}
+  return {
+    gameType: type,
+    config: room.configs?.[type] ?? RULES[type].defaultConfig(),
+    configs: { ...room.configs, [room.gameType]: room.config },
+  }
+}
+
+/** No lobby: troca o jogo sem ninguém sair da sala. */
+export async function changeGame(room: Room, type: GameType) {
+  if (type === room.gameType) return
+  await updateDoc(roomRef(room.code), { ...gameFields(room, type), updatedAt: serverTimestamp() })
+}
+
+/** O anfitrião tira alguém da sala. A pessoa só volta se ele deixar. */
+export async function removePlayer(room: Room, player: Player) {
+  const batch = writeBatch(getDb())
+  batch.update(roomRef(room.code), { removed: { ...room.removed, [player.id]: player.nickname }, updatedAt: serverTimestamp() })
+  batch.delete(doc(playersCol(room.code), player.id))
+  await batch.commit()
+}
+
+/** Desfaz a remoção: a pessoa pode entrar de novo com o código. */
+export async function allowBack(room: Room, uid: string) {
+  const removed = { ...room.removed }
+  delete removed[uid]
+  await updateDoc(roomRef(room.code), { removed, updatedAt: serverTimestamp() })
+}
+
+/** Volta ao lobby com placar zerado, no mesmo jogo ou em outro. Os pontos vão para o placar da noite. */
+export async function resetRoom(room: Room, players: Player[], nextGame: GameType = room.gameType) {
   const batch = writeBatch(getDb())
   const winners = new Set(gameWinners(players))
   for (const p of players) {
@@ -195,6 +243,7 @@ export async function resetRoom(room: Room, players: Player[]) {
     })
   }
   batch.update(roomRef(room.code), {
+    ...gameFields(room, nextGame),
     status: 'lobby',
     currentRound: 0,
     currentPayload: null,

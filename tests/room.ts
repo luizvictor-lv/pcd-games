@@ -20,6 +20,7 @@ export function seedRoom(type: GameType, ids: string[], config: Partial<Room['co
     currentRound: 0,
     currentPayload: null,
     hostUid: ids[0],
+    ownerUid: ids[0],
     createdAt: new fs.Timestamp(Date.now()),
   })
   ids.forEach((id, i) =>

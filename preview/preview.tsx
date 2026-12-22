@@ -6,6 +6,8 @@ import { NightBoard } from '@/components/game/NightBoard'
 import { ReactionButton } from '@/components/room/ReactionButton'
 import { ReactionLayer } from '@/components/room/ReactionLayer'
 import { RoomHeader } from '@/components/room/RoomHeader'
+import { GamePickerSheet } from '@/components/room/GamePickerSheet'
+import { PlayersSheet } from '@/components/room/PlayersSheet'
 import { LeaveSheet } from '@/components/room/LeaveSheet'
 import { RULES } from '@/games/rules'
 import { VIEWS } from '@/games/views'
@@ -48,7 +50,7 @@ const Game = ({ state }: { state: RoomState }) => {
 
 const screens: Record<string, () => JSX.Element> = {
   home: () => <Home onEnter={() => {}} />,
-  ...Object.fromEntries((Object.keys(RULES) as GameType[]).map((g) => [`lobby-${g}`, () => <Lobby state={base({ gameType: g, game: 0, config: RULES[g].defaultConfig() })} uid="me" />])),
+  ...Object.fromEntries((Object.keys(RULES) as GameType[]).map((g) => [`lobby-${g}`, () => <Lobby state={base({ gameType: g, game: 0, config: RULES[g].defaultConfig() })} uid="me" onPlayers={() => {}} />])),
   quiz: () => <Game state={{ ...base({ status: 'playing', currentPayload: quizPayload }), quizAnswers: [{ id: 'x', round: 3, playerId: 'p2', selectedOption: 1, answeredAt: now }] }} />,
   reveal: () => <Game state={{ ...base({ status: 'reveal', currentPayload: { ...quizPayload, correct: 1, results: { me: { ok: true, points: 812 }, p2: { ok: false, points: 0 } } } }), quizAnswers: [{ id: 'x', round: 3, playerId: 'me', selectedOption: 1, answeredAt: now }] }} />,
   stop: () => <Game state={base({ gameType: 'stop', config: stopCfg, status: 'playing', currentPayload: stopPayload, endsAt: now + 50000, durationMs: 90000 })} />,
@@ -64,6 +66,8 @@ const screens: Record<string, () => JSX.Element> = {
   impostorresult: () => <Game state={base({ gameType: 'impostor', config: RULES.impostor.defaultConfig(), status: 'reveal', currentPayload: { kind: 'impostor', category: 'Lugar', word: 'Jericó', impostorId: 'p2', caught: true } })} />,
   quemsou: () => <Game state={{ ...base({ gameType: 'quemsou', config: RULES.quemsou.defaultConfig(), status: 'playing', currentPayload: { kind: 'quemsou', guesserId: 'me' } }), moves: [{ id: 'a', playerId: 'me', data: { questions: ['Sou homem?'] } }, { id: 'b', playerId: 'p2', data: { answers: { 0: 'sim' } } }] }} />,
   quemsouhelp: () => <Game state={{ ...base({ gameType: 'quemsou', config: RULES.quemsou.defaultConfig(), status: 'playing', currentPayload: { kind: 'quemsou', guesserId: 'p2' } }), myCard: { gr: '1:3', role: 'helper', character: 'Moisés', tip: 'Tirou o povo do Egito.' }, moves: [{ id: 'a', playerId: 'p2', data: { questions: ['Sou homem?'] } }] }} />,
+  players: () => <PlayersSheet state={base({ status: 'playing', ownerUid: 'me', removed: { z: 'Pedro' } })} uid="me" onClose={() => {}} />,
+  picker: () => <GamePickerSheet current="quiz" busy={null} onPick={() => {}} onClose={() => {}} />,
   leave: () => <LeaveSheet room={base({ status: 'playing' }).room!} isHost leaving={false} onLeave={() => {}} onClose={() => {}} />,
   final: () => <FinalScreen state={base({ status: 'finished', game: 3 })} uid="me" onLeave={() => {}} />,
   night: () => <NightBoard players={players} meId="me" games={3} includeCurrent final />,
@@ -80,7 +84,7 @@ const S = screens[name]
 // Mesmo contêiner da tela da sala (RoomScreen), para conferir o layout em celular, tablet e computador
 const inRoom = (
   <div className="safe-top safe-bottom mx-auto flex min-h-svh w-full max-w-md flex-col gap-4 px-4 sm:max-w-2xl sm:px-6 lg:max-w-6xl lg:px-8">
-    <RoomHeader room={base({}).room!} count={5} isHost onReact={() => {}} onLeave={() => {}} />
+    <RoomHeader room={base({}).room!} count={5} isHost onReact={() => {}} onPlayers={() => {}} onLeave={() => {}} />
     <main className="flex-1 pb-4">
       <S />
     </main>

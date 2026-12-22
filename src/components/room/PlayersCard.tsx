@@ -1,9 +1,9 @@
-import { Card } from '@/components/ui'
+import { Card, TextLink } from '@/components/ui'
 import { MAX_PLAYERS } from '@/services/rooms'
 import type { Player } from '@/types'
 
 /** Quem já entrou na sala. */
-export function PlayersCard({ players, uid, hostUid }: { players: Player[]; uid: string; hostUid: string }) {
+export function PlayersCard({ players, uid, hostUid, onManage }: { players: Player[]; uid: string; hostUid: string; onManage?: () => void }) {
   return (
     <Card>
       <div className="mb-3 flex items-baseline justify-between">
@@ -20,6 +20,11 @@ export function PlayersCard({ players, uid, hostUid }: { players: Player[]; uid:
           </li>
         ))}
       </ul>
+      {onManage && players.length > 1 && (
+        <TextLink onClick={onManage} className="mt-2 text-soft">
+          Remover alguém
+        </TextLink>
+      )}
     </Card>
   )
 }

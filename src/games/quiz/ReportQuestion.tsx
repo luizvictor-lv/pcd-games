@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { reportQuestion } from '@/games/quiz/flags'
+import { FLAGS_TO_REMOVE, reportQuestion } from '@/games/quiz/flags'
 import { friendlyError } from '@/services/errors'
 import type { Room } from '@/types'
 
@@ -27,7 +27,7 @@ export function ReportQuestion({ room, uid, onError }: { room: Room; uid: string
       )}
       {(step === 'confirm' || step === 'sending') && (
         <>
-          <span className="font-semibold">Tirar esta pergunta do jogo?</span>
+          <span className="font-semibold">Esta pergunta tem erro?</span>
           <button onClick={send} disabled={step === 'sending'} className="chip bg-coral text-paper disabled:opacity-60">
             {step === 'sending' ? 'Enviando…' : 'Sim, tem erro'}
           </button>
@@ -36,7 +36,7 @@ export function ReportQuestion({ room, uid, onError }: { room: Room; uid: string
           </button>
         </>
       )}
-      {step === 'done' && <span className="font-semibold text-[#138a4b]">Obrigado! Ela não volta mais. ✓</span>}
+      {step === 'done' && <span className="font-semibold text-[#138a4b]">Anotado! ✓ Com {FLAGS_TO_REMOVE} marcações ela sai do jogo.</span>}
     </div>
   )
 }

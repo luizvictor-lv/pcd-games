@@ -14,7 +14,7 @@ export function useSeatMerge(state: RoomState) {
     const run = () => {
       if (busy.current) return
       busy.current = true
-      mergeReturningSeats(room.code, players)
+      mergeReturningSeats(room, players)
         .catch(() => {})
         .finally(() => {
           busy.current = false

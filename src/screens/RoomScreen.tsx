@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { LeaveSheet } from '@/components/room/LeaveSheet'
+import { PlayersSheet } from '@/components/room/PlayersSheet'
 import { ReactionLayer } from '@/components/room/ReactionLayer'
 import { RoomHeader } from '@/components/room/RoomHeader'
 import { Button, ErrorBanner, FullScreenMessage, Spinner } from '@/components/ui'
@@ -26,6 +27,7 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
   const state = useRoomState(session)
   const { room, players, isHost } = state
   const [confirmLeave, setConfirmLeave] = useState(false)
+  const [showPlayers, setShowPlayers] = useState(false)
   const [leaving, setLeaving] = useState(false)
 
   useHostEngine(state)
@@ -60,7 +62,7 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
   const kicked = players.length > 0 && !state.me
   if (!room || kicked) {
     return (
-      <FullScreenMessage title={room ? 'Você não está mais nesta sala' : 'Essa sala não existe mais'}>
+      <FullScreenMessage title={!room ? 'Essa sala não existe mais' : room.removed?.[uid] ? 'O anfitrião tirou você da sala' : 'Você não está mais nesta sala'}>
         <Button onClick={leave} className="max-w-xs">
           Voltar ao início
         </Button>
@@ -71,7 +73,7 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
   return (
     <div className="safe-top safe-bottom mx-auto flex min-h-svh w-full max-w-md flex-col gap-4 px-4 sm:max-w-2xl sm:px-6 lg:max-w-6xl lg:px-8">
       <ReactionLayer floating={reactions.floating} />
-      <RoomHeader room={room} count={players.length} isHost={isHost} onReact={reactions.send} onLeave={() => setConfirmLeave(true)} />
+      <RoomHeader room={room} count={players.length} isHost={isHost} onReact={reactions.send} onPlayers={() => setShowPlayers(true)} onLeave={() => setConfirmLeave(true)} />
 
       {FEATURES.voice && (
         <Suspense fallback={null}>
@@ -83,7 +85,7 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
 
       <main className="flex-1 pb-4">
         {room.status === 'lobby' ? (
-          <Lobby state={state} uid={uid} />
+          <Lobby state={state} uid={uid} onPlayers={() => setShowPlayers(true)} />
         ) : room.status === 'finished' ? (
           <FinalScreen state={state} uid={uid} onLeave={leave} />
         ) : (
@@ -91,6 +93,7 @@ export function RoomScreen({ session, onExit }: { session: Session; onExit: () =
         )}
       </main>
 
+      {showPlayers && <PlayersSheet state={state} uid={uid} onClose={() => setShowPlayers(false)} />}
       {confirmLeave && (
         <LeaveSheet room={room} isHost={isHost} leaving={leaving} onLeave={leave} onClose={() => setConfirmLeave(false)} />
       )}

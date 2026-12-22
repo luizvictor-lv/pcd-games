@@ -77,11 +77,7 @@ async function verifyFirebaseToken(req: Request, env: Env): Promise<string | nul
 }
 
 const MAX_BODY = 80_000 // caracteres
-const ACTIONS: Record<string, LimitKind> = {
-  generate_quiz: 'generate',
-  reformulate_quiz: 'small',
-  validate_stop: 'small',
-}
+const ACTIONS = ['generate_quiz', 'reformulate_quiz', 'validate_stop']
 
 const CORS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -111,6 +107,7 @@ async function askGemini(
 ): Promise<Record<string, unknown>> {
   if (!env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY ausente')
   let lastErr: unknown = null
+  let limited = false
   for (const model of modelList(env)) {
     const ctrl = new AbortController()
     const timer = setTimeout(() => ctrl.abort(), maxTokens > 1000 ? 30000 : 8000)
@@ -129,7 +126,10 @@ async function askGemini(
           },
         }),
       })
-      if (res.status === 429) throw new RateLimited()
+      if (res.status === 429) {
+        limited = true // cada modelo tem a própria cota → tenta o próximo
+        continue
+      }
       if (res.status === 404 || res.status === 400) {
         lastErr = new Error(`${model}: HTTP ${res.status}`) // modelo indisponível → próximo
         continue
@@ -139,12 +139,12 @@ async function askGemini(
       const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
       return JSON.parse(text)
     } catch (e) {
-      if (e instanceof RateLimited) throw e
       lastErr = e
     } finally {
       clearTimeout(timer)
     }
   }
+  if (limited) throw new RateLimited()
   throw lastErr ?? new Error('nenhum modelo disponível')
 }
 
@@ -240,7 +240,36 @@ function cleanStatements(raw: unknown, count: number): GenQ[] {
   return out
 }
 
-async function generateStatements(env: Env, body: Record<string, unknown>) {
+/** Conta um uso e diz se ainda cabe no limite. */
+type Allow = (kind: LimitKind) => Promise<boolean>
+
+/**
+ * Pede à IA principal (Claude). Se ela falhar ou passar do limite, usa a reserva (Gemini),
+ * que tem um limite próprio. Só quando as duas acabam o app fica com as perguntas prontas.
+ */
+async function generateWithReserve(
+  env: Env,
+  allow: Allow,
+  job: { name: string; system: string; prompt: string; schema: Record<string, unknown>; clean: (raw: unknown) => GenQ[] },
+): Promise<GenQ[]> {
+  if (env.ANTHROPIC_API_KEY) {
+    try {
+      if (!(await allow('generate'))) throw new RateLimited()
+      const list = job.clean(extractJson(await askClaude(env, job.system, job.prompt)))
+      console.log('claude ok', job.name, list.length)
+      if (list.length) return list
+    } catch (e) {
+      console.log('claude fora, usando a reserva', e instanceof RateLimited ? 'limite' : String(e))
+    }
+  }
+  if (!env.GEMINI_API_KEY || !(await allow('reserve'))) throw new RateLimited()
+  const list = job.clean(await askGemini(env, `${job.system}\n\n${job.prompt}`, job.schema, 4000))
+  console.log('gemini ok', job.name, list.length)
+  if (!list.length) throw new Error('nada gerado')
+  return list
+}
+
+async function generateStatements(env: Env, body: Record<string, unknown>, allow: Allow) {
   const level = String(body.level ?? 'misto')
   const count = Math.max(1, Math.min(15, Number(body.count) || 10))
   const avoid = Array.isArray(body.avoid) ? body.avoid.map((a) => String(a).slice(0, 120)).slice(0, 120) : []
@@ -259,17 +288,11 @@ ${focus ? `Foque em: ${focus}.` : 'Varie bem os livros (Antigo e Novo Testamento
 Fuja dos fatos mais óbvios e batidos; prefira detalhes variados.
 ${avoid.length ? `Não repita nenhum destes fatos já usados (nem com outras palavras):\n- ${avoid.join('\n- ')}` : ''}`
 
-  let questions: GenQ[] = []
-  if (env.ANTHROPIC_API_KEY) {
-    try {
-      questions = cleanStatements(extractJson(await askClaude(env, system, prompt)), count)
-      console.log('claude ok tf', questions.length)
-    } catch (e) {
-      console.log('claude erro', String(e))
-    }
-  }
-  if (!questions.length && env.GEMINI_API_KEY) {
-    const out = await askGemini(env, `${system}\n\n${prompt}`, {
+  const questions = await generateWithReserve(env, allow, {
+    name: 'frases',
+    system,
+    prompt,
+    schema: {
       type: 'OBJECT',
       properties: {
         statements: {
@@ -282,16 +305,14 @@ ${avoid.length ? `Não repita nenhum destes fatos já usados (nem com outras pal
         },
       },
       required: ['statements'],
-    }, 4000)
-    questions = cleanStatements(out, count)
-    console.log('gemini ok tf', questions.length)
-  }
-  if (!questions.length) throw new Error('nenhuma frase gerada')
+    },
+    clean: (raw) => cleanStatements(raw, count),
+  })
   return json({ ok: true, questions })
 }
 
-async function generateQuiz(env: Env, body: Record<string, unknown>) {
-  if (body.mode === 'tf') return generateStatements(env, body)
+async function generateQuiz(env: Env, body: Record<string, unknown>, allow: Allow) {
+  if (body.mode === 'tf') return generateStatements(env, body, allow)
   const level = String(body.level ?? 'misto')
   const count = Math.max(1, Math.min(15, Number(body.count) || 10))
   const avoid = Array.isArray(body.avoid) ? body.avoid.map((a) => String(a).slice(0, 120)).slice(0, 120) : []
@@ -313,18 +334,11 @@ ${focus ? `Foque em: ${focus}.` : 'Varie bem os livros (Antigo e Novo Testamento
 Fuja das perguntas mais óbvias e batidas; cada pergunta sobre um fato diferente.
 ${avoid.length ? `Não repita nenhum destes fatos já usados (nem com outras palavras):\n- ${avoid.join('\n- ')}` : ''}`
 
-  let questions: GenQ[] = []
-  if (env.ANTHROPIC_API_KEY) {
-    try {
-      questions = cleanQuestions(extractJson(await askClaude(env, system, prompt)), count)
-      console.log('claude ok quiz', questions.length)
-    } catch (e) {
-      if (e instanceof RateLimited) console.log('claude rate_limited')
-      else console.log('claude erro', String(e))
-    }
-  }
-  if (!questions.length && env.GEMINI_API_KEY) {
-    const out = await askGemini(env, `${system}\n\n${prompt}`, {
+  const questions = await generateWithReserve(env, allow, {
+    name: 'quiz',
+    system,
+    prompt,
+    schema: {
       type: 'OBJECT',
       properties: {
         questions: {
@@ -342,11 +356,9 @@ ${avoid.length ? `Não repita nenhum destes fatos já usados (nem com outras pal
         },
       },
       required: ['questions'],
-    }, 4000)
-    questions = cleanQuestions(out, count)
-    console.log('gemini ok quiz', questions.length)
-  }
-  if (!questions.length) throw new Error('nenhuma pergunta gerada')
+    },
+    clean: (raw) => cleanQuestions(raw, count),
+  })
   return json({ ok: true, questions })
 }
 
@@ -469,18 +481,18 @@ export default {
       }
     }
 
-    const kind = ACTIONS[String(body.action)]
-    if (!kind) return json({ ok: false, error: 'ação desconhecida' }, 400)
+    if (!ACTIONS.includes(String(body.action))) return json({ ok: false, error: 'ação desconhecida' }, 400)
 
     try {
       // Sem conseguir contar, não gasta: o app segue com as perguntas dele
       const ip = req.headers.get('CF-Connecting-IP') ?? 'sem-ip'
       const limiter = env.LIMITER.get(env.LIMITER.idFromName('global'))
-      if (!(await limiter.take(kind, uid, ip))) throw new RateLimited()
+      const allow: Allow = async (kind) => limiter.take(kind, uid, ip)
+      if (body.action === 'generate_quiz') return await generateQuiz(env, body, allow)
 
+      if (!(await allow('small'))) throw new RateLimited()
       if (body.action === 'reformulate_quiz') return await reformulateQuiz(env, body)
-      if (body.action === 'validate_stop') return await validateStop(env, body)
-      return await generateQuiz(env, body)
+      return await validateStop(env, body)
     } catch (e) {
       const limited = e instanceof RateLimited
       console.log('gemini-helper', limited ? 'rate_limited' : String(e))

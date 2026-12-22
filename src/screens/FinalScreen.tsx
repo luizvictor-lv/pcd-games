@@ -2,18 +2,21 @@ import { useEffect, useState } from 'react'
 import { Confetti } from '@/components/game/Confetti'
 import { NightBoard } from '@/components/game/NightBoard'
 import { ScoreCard } from '@/components/game/ScoreCard'
+import { GamePickerSheet } from '@/components/room/GamePickerSheet'
 import { Podium } from '@/components/room/Podium'
 import { Button, ErrorBanner } from '@/components/ui'
 import type { RoomState } from '@/hooks/useRoomState'
 import { sfx } from '@/lib/sound'
 import { friendlyError } from '@/services/errors'
 import { resetRoom } from '@/services/rooms'
+import type { GameType } from '@/types'
 
 const PODIUM_MS = 1300 // o vencedor aparece depois do pódio
 
 export function FinalScreen({ state, uid, onLeave }: { state: RoomState; uid: string; onLeave: () => void }) {
   const room = state.room!
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<GameType | null>(null)
+  const [picking, setPicking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [celebrate, setCelebrate] = useState(false)
   const ranked = [...state.players].sort((a, b) => b.score - a.score || a.joinedAt - b.joinedAt)
@@ -27,14 +30,15 @@ export function FinalScreen({ state, uid, onLeave }: { state: RoomState; uid: st
     return () => clearTimeout(t)
   }, [])
 
-  async function again() {
-    setBusy(true)
+  async function next(type: GameType) {
+    setBusy(type)
     try {
-      await resetRoom(room, state.players)
+      await resetRoom(room, state.players, type)
     } catch (e) {
+      setPicking(false)
       setError(friendlyError(e))
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
 
@@ -56,9 +60,14 @@ export function FinalScreen({ state, uid, onLeave }: { state: RoomState; uid: st
 
         <ErrorBanner message={error} onClose={() => setError(null)} />
         {state.isHost ? (
-          <Button onClick={again} loading={busy}>
-            Jogar de novo
-          </Button>
+          <>
+            <Button onClick={() => next(room.gameType)} loading={!!busy && !picking} disabled={!!busy}>
+              Jogar de novo
+            </Button>
+            <Button variant="secondary" onClick={() => setPicking(true)} disabled={!!busy}>
+              Trocar de jogo
+            </Button>
+          </>
         ) : (
           <p className="text-center font-semibold text-paper/85">O anfitrião pode começar outra partida.</p>
         )}
@@ -66,6 +75,10 @@ export function FinalScreen({ state, uid, onLeave }: { state: RoomState; uid: st
           Sair da sala
         </Button>
       </div>
+
+      {picking && state.isHost && (
+        <GamePickerSheet current={room.gameType} busy={busy} onPick={next} onClose={() => setPicking(false)} />
+      )}
     </div>
   )
 }

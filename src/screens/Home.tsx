@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GameCard } from '@/components/home/GameCard'
+import { GameCard } from '@/components/game/GameCard'
 import { JoinForm } from '@/components/home/JoinForm'
 import { ModeTabs, type HomeMode } from '@/components/home/ModeTabs'
 import { ProfileField } from '@/components/home/ProfileField'
