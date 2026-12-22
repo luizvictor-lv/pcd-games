@@ -5,7 +5,7 @@
  */
 type Data = Record<string, unknown>
 type Ref = { kind: 'doc'; path: string; id: string }
-type Filter = [string, unknown]
+type Filter = [string, unknown, string]
 type Query = { kind: 'query'; path: string; filters: Filter[] }
 
 export class Timestamp {
@@ -48,7 +48,7 @@ export function doc(parent: Query | object, ...parts: string[]): Ref {
   const path = base + parts.join('/')
   return { kind: 'doc', path, id: path.split('/').pop()! }
 }
-export const where = (field: string, _op: string, value: unknown): Filter => [field, value]
+export const where = (field: string, op: string, value: unknown): Filter => [field, value, op]
 export const query = (q: Query, ...filters: Filter[]): Query => ({ ...q, filters: [...q.filters, ...filters] })
 
 function resolve(v: unknown, old: unknown): unknown {
@@ -63,10 +63,11 @@ function apply(path: string, data: Data, mode: 'set' | 'merge' | 'update') {
   const next: Data = mode === 'set' ? {} : structuredCloneish(store.get(path) ?? {})
   for (const [key, v] of Object.entries(data)) {
     if (mode === 'update' && key.includes('.')) {
-      const [a, b] = key.split('.')
-      const inner = { ...((next[a] as Data) ?? {}) }
-      inner[b] = resolve(v, inner[b])
-      next[a] = inner
+      const path = key.split('.')
+      const last = path.pop()!
+      let at = next
+      for (const k of path) at = at[k] = { ...((at[k] as Data) ?? {}) }
+      at[last] = resolve(v, at[last])
     } else if (mode === 'merge' && isPlain(v)) next[key] = deepMerge(next[key] as Data, v as Data)
     else next[key] = resolve(v, next[key])
   }
@@ -90,7 +91,7 @@ const snap = (path: string) => ({
 function match(q: Query): string[] {
   return [...store.keys()].filter((p) => {
     if (!p.startsWith(`${q.path}/`) || p.slice(q.path.length + 1).includes('/')) return false
-    return q.filters.every(([f, v]) => store.get(p)![f] === v)
+    return q.filters.every(([f, v, op]) => (op === 'in' ? (v as unknown[]).includes(store.get(p)![f]) : store.get(p)![f] === v))
   })
 }
 function querySnap(q: Query) {

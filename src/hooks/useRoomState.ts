@@ -88,8 +88,11 @@ export function useRoomState(session: Session): RoomState {
 
   const isQuiz = !!type && isQuizLike(type)
   const isStop = type === 'stop'
-  const usesMoves = type === 'impostor' || type === 'quemsou' || type === 'tecla'
-  const usesCards = type === 'impostor' || type === 'quemsou'
+  const usesMoves = type === 'impostor' || type === 'quemsou' || type === 'tecla' || type === 'desenho'
+  const usesCards = type === 'impostor' || type === 'quemsou' || type === 'desenho'
+  // Desenho: só o anfitrião recebe os palpites; os outros, só o desenho e os próprios palpites
+  const performerId = room?.currentPayload?.kind === 'desenho' ? room.currentPayload.performerId : null
+  const movesOf = performerId && !isHost ? [...new Set([performerId, uid])] : undefined
   const writing = status === 'playing' || status === 'stopping'
 
   const g = gr ?? ''
@@ -105,7 +108,7 @@ export function useRoomState(session: Session): RoomState {
     NO_VOTES,
   )
   const round = useLive<RoundDoc>(gr && isStop && !writing ? g : null, (cb) => watchRoundDoc(code, g, cb), NO_ROUND)
-  const moves = useLive<MoveDoc[]>(gr && usesMoves ? g : null, (cb) => watchMoves(code, g, cb), NO_MOVES)
+  const moves = useLive<MoveDoc[]>(gr && usesMoves ? [g, ...(movesOf ?? [])].join('|') : null, (cb) => watchMoves(code, g, cb, movesOf), NO_MOVES)
   const card = useLive<CardDoc | null>(usesCards ? `carta|${code}` : null, (cb) => watchMyCard(code, uid, cb), null)
 
   const roundReady = isQuiz ? quiz.ready : usesMoves ? moves.ready : stop.ready && (status !== 'voting' || votes.ready)

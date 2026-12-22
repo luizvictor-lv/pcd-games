@@ -101,8 +101,8 @@ export function watchRoundDoc(code: string, gr: string, cb: (r: RoundDoc) => voi
   return onSnapshot(doc(getDb(), 'rooms', code, 'rounds', gr), (s) => cb((s.data() as RoundDoc) ?? {}))
 }
 
-export function watchMoves(code: string, gr: string, cb: (m: MoveDoc[]) => void): Unsubscribe {
-  const q = query(collection(getDb(), 'rooms', code, 'moves'), where('gr', '==', gr))
+export function watchMoves(code: string, gr: string, cb: (m: MoveDoc[]) => void, onlyUids?: string[]): Unsubscribe {
+  const q = query(collection(getDb(), 'rooms', code, 'moves'), where('gr', '==', gr), ...(onlyUids ? [where('playerId', 'in', onlyUids)] : []))
   return onSnapshot(q, (qs) => cb(qs.docs.map((d) => ({ id: d.id, playerId: d.data().playerId, data: d.data().data ?? {} }))))
 }
 

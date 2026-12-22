@@ -38,7 +38,7 @@ service cloud.firestore {
         && code.size() == 5
         && request.resource.data.hostUid == request.auth.uid
         && request.resource.data.status == 'lobby'
-        && request.resource.data.gameType in ['quiz', 'geral', 'stop', 'verdade', 'versiculo', 'impostor', 'quemsou', 'tecla'];
+        && request.resource.data.gameType in ['quiz', 'geral', 'stop', 'verdade', 'versiculo', 'impostor', 'quemsou', 'tecla', 'desenho'];
 
       allow update: if isHost(code) || pressStop() || takeOverHost();
 

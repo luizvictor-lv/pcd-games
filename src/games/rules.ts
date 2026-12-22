@@ -1,3 +1,4 @@
+import { desenhoRules } from '@/games/desenho/rules'
 import { impostorRules } from '@/games/impostor/rules'
 import { quemSouRules } from '@/games/quemsou/rules'
 import { geralRules, quizRules, verdadeRules, versiculoRules } from '@/games/quiz/rules'
@@ -14,6 +15,7 @@ export const RULES: Record<GameType, GameRules> = {
   versiculo: versiculoRules,
   stop: stopRules,
   tecla: teclaRules,
+  desenho: desenhoRules,
   impostor: impostorRules,
   quemsou: quemSouRules,
 }

@@ -1,4 +1,4 @@
-export type GameType = 'quiz' | 'geral' | 'stop' | 'verdade' | 'versiculo' | 'impostor' | 'quemsou' | 'tecla'
+export type GameType = 'quiz' | 'geral' | 'stop' | 'verdade' | 'versiculo' | 'impostor' | 'quemsou' | 'tecla' | 'desenho'
 
 /** Jogos que usam o motor do quiz (pergunta + alternativas). */
 export const QUIZ_LIKE: GameType[] = ['quiz', 'geral', 'verdade', 'versiculo']
@@ -36,6 +36,32 @@ export interface ImpostorConfig {
 export interface QuemSouConfig {
   rounds: number
   seconds: number
+}
+
+export type ActMode = 'desenho' | 'mimica'
+
+/** Desenho e Mímica: na sua vez, a pessoa escolhe a palavra e como vai mostrar. */
+export interface DesenhoConfig {
+  rounds: number
+  seconds: number
+  mode: ActMode | 'ambos'
+  themes: string[]
+}
+
+export interface DesenhoPayload {
+  kind: 'desenho'
+  stage: 'choose' | 'act'
+  performerId: string
+  turns: Record<string, number> // quantas vezes cada pessoa já foi
+  hits: Record<string, number> // quem acertou -> pontos
+  // depois da escolha
+  mode?: ActMode
+  theme?: string
+  mask?: string // "____ ___"
+  letter?: string // primeira letra (a tela mostra na metade do tempo)
+  // revelação
+  word?: string
+  points?: Record<string, number>
 }
 
 /** Stop Relâmpago: um tema por rodada, cada um na sua vez escolhe uma letra livre. */
@@ -120,7 +146,8 @@ export interface QuemSouPayload {
 /** Carta secreta de cada jogador na rodada (só o dono lê). */
 export interface CardDoc {
   gr: string
-  role: 'player' | 'impostor' | 'guesser' | 'helper'
+  role: 'player' | 'impostor' | 'guesser' | 'helper' | 'performer'
+  words?: { theme: string; word: string }[] // opções de quem vai desenhar
   category?: string
   word?: string
   character?: string
@@ -138,11 +165,11 @@ export interface MoveDoc {
 export interface Room {
   code: string
   gameType: GameType
-  config: QuizConfig | StopConfig | ImpostorConfig | QuemSouConfig | TeclaConfig
+  config: QuizConfig | StopConfig | ImpostorConfig | QuemSouConfig | TeclaConfig | DesenhoConfig
   status: RoomStatus
   game: number // nº da partida na sala (muda a cada "jogar de novo")
   currentRound: number
-  currentPayload: QuizPayload | StopPayload | ImpostorPayload | QuemSouPayload | TeclaPayload | null
+  currentPayload: QuizPayload | StopPayload | ImpostorPayload | QuemSouPayload | TeclaPayload | DesenhoPayload | null
   startedAt: number | null
   endsAt: number | null
   durationMs: number

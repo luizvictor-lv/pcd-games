@@ -1,5 +1,5 @@
 // Prévia das telas com dados falsos (só para desenvolvimento): npm run dev e abrir /preview/preview.html?s=quiz
-import type { JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@/index.css'
 import { NightBoard } from '@/components/game/NightBoard'
@@ -9,13 +9,14 @@ import { RoomHeader } from '@/components/room/RoomHeader'
 import { GamePickerSheet } from '@/components/room/GamePickerSheet'
 import { PlayersSheet } from '@/components/room/PlayersSheet'
 import { LeaveSheet } from '@/components/room/LeaveSheet'
+import { encodePoint } from '@/games/desenho/strokes'
 import { RULES } from '@/games/rules'
 import { VIEWS } from '@/games/views'
 import type { RoomState } from '@/hooks/useRoomState'
 import { FinalScreen } from '@/screens/FinalScreen'
 import { Home } from '@/screens/Home'
 import { Lobby } from '@/screens/Lobby'
-import type { GameType, Room } from '@/types'
+import type { DesenhoPayload, GameType, Room } from '@/types'
 
 const now = Date.now()
 const players = [
@@ -43,6 +44,22 @@ const stopPayload = { kind: 'stop' as const, letter: 'M', themes, voteIndex: 2 }
 const stopCfg = { rounds: 5, seconds: 90, votingSeconds: 60, themes, useAI: true }
 
 const teclaPayload = { kind: 'tecla' as const, theme: 'Animal', order: ['me', 'p2', 'p3'], alive: ['me', 'p2'], out: ['p3'], turn: 2, current: 'me', used: ['M'], plays: [{ turn: 1, playerId: 'p2', letter: 'M', word: 'Macaco' }] }
+const pt = (x: number, y: number) => encodePoint(x, y)
+const ring = Array.from({ length: 41 }, (_, i) => pt(640 + 190 * Math.cos((i * Math.PI) / 20), 430 + 190 * Math.sin((i * Math.PI) / 20))).join('')
+const SUN = [`41${ring}`, `22${pt(60, 700)}${pt(1240, 700)}`, `21${pt(200, 820)}${pt(420, 790)}${pt(640, 830)}`, ...[0, 1, 2, 3, 4, 5].map((i) => `40${pt(640 + 250 * Math.cos(Math.PI + (i * Math.PI) / 5), 430 + 250 * Math.sin(Math.PI + (i * Math.PI) / 5))}${pt(640 + 340 * Math.cos(Math.PI + (i * Math.PI) / 5), 430 + 340 * Math.sin(Math.PI + (i * Math.PI) / 5))}`)].join(';')
+const dzAct = { stage: 'act' as const, turns: {}, hits: { p3: 180 }, theme: 'Natureza', mask: '___ __ ___', letter: 'P' }
+const dz = (p: Omit<DesenhoPayload, 'kind'>, status: Room['status'] = 'playing') =>
+  base({ gameType: 'desenho', config: RULES.desenho.defaultConfig(), status, currentPayload: { kind: 'desenho', ...p }, endsAt: Date.now() + 20000, durationMs: 60000 })
+/** Desenho chegando em blocos, como na partida. */
+const Live = () => {
+  const [n, setN] = useState(60)
+  useEffect(() => {
+    const id = setInterval(() => setN((v) => Math.min(SUN.length, v + 60)), 2000)
+    return () => clearInterval(id)
+  }, [])
+  const [state] = useState(() => dz({ ...dzAct, performerId: 'p2', mode: 'desenho' }))
+  return <Game state={{ ...state, moves: [{ id: 'd', playerId: 'p2', data: { strokes: SUN.slice(0, n) } }] }} />
+}
 const Game = ({ state }: { state: RoomState }) => {
   const { Screen } = VIEWS[state.room!.gameType]
   return <Screen state={state} uid="me" />
@@ -59,6 +76,13 @@ const screens: Record<string, () => JSX.Element> = {
     roundDoc: { ai: { 'Animal|mosquito': { valid: false, reason: 'Exemplo de aviso.', source: 'ai' } } } }} />,
   results: () => <Game state={{ ...base({ gameType: 'stop', config: stopCfg, status: 'reveal', currentPayload: stopPayload }), stopAnswers,
     roundDoc: { results: { 'me|Nome': { result: 'valid', points: 10 }, 'p2|Nome': { result: 'valid', points: 10 }, 'me|Animal': { result: 'duplicate', points: 5 }, 'p2|Animal': { result: 'duplicate', points: 5 }, 'p3|Fruta/Verdura/Legume': { result: 'invalid', points: 0 } } } }} />,
+  escolher: () => <Game state={{ ...dz({ stage: 'choose', performerId: 'me', turns: {}, hits: {} }), myCard: { gr: '1:3', role: 'performer', words: [{ theme: 'Bíblia', word: 'Mar Vermelho se abrindo' }, { theme: 'Objetos', word: 'Guarda-chuva' }, { theme: 'Animais', word: 'Girafa' }] } }} />,
+  esperando: () => <Game state={dz({ stage: 'choose', performerId: 'p2', turns: {}, hits: {} })} />,
+  desenhar: () => <Game state={{ ...dz({ ...dzAct, performerId: 'me', mode: 'desenho' }), myCard: { gr: '1:3', role: 'performer', words: [{ theme: 'Natureza', word: 'Pôr do sol' }] } }} />,
+  adivinhar: () => <Live />,
+  mimica: () => <Game state={{ ...dz({ ...dzAct, performerId: 'me', mode: 'mimica', hits: {} }), myCard: { gr: '1:3', role: 'performer', words: [{ theme: 'Ações', word: 'Andar de bicicleta' }] } }} />,
+  olhar: () => <Game state={dz({ ...dzAct, performerId: 'p2', mode: 'mimica', hits: {} })} />,
+  desenhoresult: () => <Game state={{ ...dz({ ...dzAct, performerId: 'p2', mode: 'desenho', word: 'Pôr do sol', points: { me: 230, p3: 180, p2: 100 } }, 'reveal'), moves: [{ id: 'd', playerId: 'p2', data: { strokes: SUN } }] }} />,
   tecla: () => <Game state={base({ gameType: 'tecla', config: RULES.tecla.defaultConfig(), status: 'playing', currentPayload: teclaPayload })} />,
   teclaresult: () => <Game state={base({ gameType: 'tecla', config: RULES.tecla.defaultConfig(), status: 'reveal', currentPayload: { ...teclaPayload, winners: ['me'], reason: 'last' } })} />,
   impostor: () => <Game state={{ ...base({ gameType: 'impostor', config: RULES.impostor.defaultConfig(), status: 'playing', currentPayload: { kind: 'impostor', category: 'Lugar' } }), myCard: { gr: '1:3', role: 'player', category: 'Lugar', word: 'Jericó' } }} />,

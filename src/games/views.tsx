@@ -1,11 +1,13 @@
+import { DesenhoScreen } from '@/games/desenho/DesenhoScreen'
+import { DesenhoSettings } from '@/games/desenho/DesenhoSettings'
 import { ImpostorScreen } from '@/games/impostor/ImpostorScreen'
 import { ImpostorSettings } from '@/games/impostor/ImpostorSettings'
 import { QuemSouScreen } from '@/games/quemsou/QuemSouScreen'
 import { QuemSouSettings } from '@/games/quemsou/QuemSouSettings'
-import { QuizScreen } from '@/games/quiz/QuizScreen'
 import { GeralSettings } from '@/games/quiz/GeralSettings'
-import { QuizSettings } from '@/games/quiz/QuizSettings'
 import { VerdadeSettings, VersiculoSettings } from '@/games/quiz/QuickSettings'
+import { QuizScreen } from '@/games/quiz/QuizScreen'
+import { QuizSettings } from '@/games/quiz/QuizSettings'
 import { StopScreen } from '@/games/stop/StopScreen'
 import { StopSettings } from '@/games/stop/StopSettings'
 import { TeclaScreen } from '@/games/tecla/TeclaScreen'
@@ -21,6 +23,7 @@ export const VIEWS: Record<GameType, GameViews> = {
   versiculo: { Screen: QuizScreen, Settings: VersiculoSettings },
   stop: { Screen: StopScreen, Settings: StopSettings },
   tecla: { Screen: TeclaScreen, Settings: TeclaSettings },
+  desenho: { Screen: DesenhoScreen, Settings: DesenhoSettings },
   impostor: { Screen: ImpostorScreen, Settings: ImpostorSettings },
   quemsou: { Screen: QuemSouScreen, Settings: QuemSouSettings },
 }
