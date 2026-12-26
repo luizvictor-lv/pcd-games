@@ -1,3 +1,4 @@
+import { AddThemeField } from '@/components/game/AddThemeField'
 import { SettingsCard } from '@/components/game/SettingsCard'
 import { ChipPicker, Stepper } from '@/components/ui'
 import { ALL_THEMES } from '@/games/stop/data'
@@ -7,6 +8,8 @@ import type { TeclaConfig } from '@/types'
 const THEMES = ALL_THEMES.filter((t) => t !== 'Minha sogra é…')
 
 export function TeclaSettings({ config, editable, onChange }: GameSettingsProps<TeclaConfig>) {
+  const options = [...new Set([...THEMES, ...config.themes])]
+
   function toggle(t: string) {
     const has = config.themes.includes(t)
     if (has && config.themes.length <= 1) return
@@ -35,7 +38,16 @@ export function TeclaSettings({ config, editable, onChange }: GameSettingsProps<
         disabled={!editable}
         onChange={(seconds) => onChange({ ...config, seconds })}
       />
-      <ChipPicker label="Temas sorteados" options={THEMES} selected={config.themes} onToggle={toggle} disabled={!editable} />
+      <div>
+        <ChipPicker label="Temas sorteados" options={options} selected={config.themes} onToggle={toggle} disabled={!editable} />
+        {editable && (
+          <AddThemeField
+            options={options}
+            selected={config.themes}
+            onAdd={(t) => onChange({ ...config, themes: [...config.themes, t] })}
+          />
+        )}
+      </div>
     </SettingsCard>
   )
 }

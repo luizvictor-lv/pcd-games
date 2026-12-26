@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { AddThemeField } from '@/components/game/AddThemeField'
 import { SettingsCard } from '@/components/game/SettingsCard'
 import { ChipPicker, Stepper, Toggle } from '@/components/ui'
 import { ALL_THEMES } from '@/games/stop/data'
@@ -10,7 +10,6 @@ const MIN_THEMES = 3
 const MAX_THEMES = 10
 
 export function StopSettings({ config, editable, onChange }: GameSettingsProps<StopConfig>) {
-  const [custom, setCustom] = useState('')
   const themes = config.themes
   const options = [...new Set([...ALL_THEMES, ...themes])]
 
@@ -21,13 +20,6 @@ export function StopSettings({ config, editable, onChange }: GameSettingsProps<S
     } else if (themes.length < MAX_THEMES) {
       onChange({ ...config, themes: [...themes, t] })
     }
-  }
-
-  function addCustom() {
-    const t = custom.trim().slice(0, 24)
-    if (!t || themes.includes(t) || themes.length > MAX_THEMES - 1) return
-    onChange({ ...config, themes: [...themes, t] })
-    setCustom('')
   }
 
   return (
@@ -79,19 +71,12 @@ export function StopSettings({ config, editable, onChange }: GameSettingsProps<S
           disabled={!editable}
         />
         {editable && (
-          <div className="mt-3 flex gap-2">
-            <input
-              value={custom}
-              onChange={(e) => setCustom(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && addCustom()}
-              placeholder="Outro tema…"
-              maxLength={24}
-              className="field min-w-0 flex-1 !py-2 !text-base"
-            />
-            <button onClick={addCustom} className="btn btn-sun !w-auto !min-h-0 px-4 !py-2" aria-label="Adicionar tema">
-              +
-            </button>
-          </div>
+          <AddThemeField
+            options={options}
+            selected={themes}
+            full={themes.length >= MAX_THEMES}
+            onAdd={(t) => onChange({ ...config, themes: [...themes, t] })}
+          />
         )}
       </div>
     </SettingsCard>
