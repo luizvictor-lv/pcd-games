@@ -4,6 +4,7 @@ import { QUESTIONS_BY_ID, QUIZ_QUESTIONS } from '@/games/quiz/data/quizQuestions
 import { TF_BY_ID, TF_STATEMENTS } from '@/games/quiz/data/verdadeData'
 import { VERSES, VERSES_BY_ID } from '@/games/quiz/data/versiculoData'
 import { loadBank } from '@/games/quiz/deck'
+import { addMisses } from '@/games/quiz/misses'
 import { serverNow } from '@/lib/clock'
 import { getDb } from '@/lib/firebase'
 import { shuffle } from '@/lib/random'
@@ -82,6 +83,7 @@ export async function startQuizRound(room: Room, round: number) {
     }
   }
 
+  const prev = round > 1 && room.currentPayload?.kind === 'quiz' ? room.currentPayload : null
   const payload: QuizPayload = {
     kind: 'quiz',
     variant: type === 'geral' || type === 'verdade' || type === 'versiculo' ? type : 'quiz',
@@ -90,6 +92,7 @@ export async function startQuizRound(room: Room, round: number) {
     options,
     reformulated,
     reference,
+    misses: prev?.misses ?? {},
   }
   const gr = `${room.game}:${round}`
   const batch = writeBatch(getDb())
@@ -117,6 +120,7 @@ export async function revealQuiz(room: Room, players: Player[]) {
   const start = room.startedAt ?? (room.endsAt ?? serverNow()) - room.durationMs
   const total = Math.max(1, room.durationMs)
   const results: NonNullable<QuizPayload['results']> = {}
+  const missed: string[] = []
   answers.forEach((a) => {
     // 'estimate': a resposta do próprio anfitrião pode ainda estar pendente
     const v = a.data({ serverTimestamps: 'estimate' })
@@ -125,11 +129,14 @@ export async function revealQuiz(room: Room, players: Player[]) {
     const ok = correct !== undefined && v.selectedOption === correct && inTime
     const points = ok ? 500 + Math.round(500 * Math.max(0, 1 - elapsed / total)) : 0
     results[v.playerId as string] = { ok, points }
+    if (correct !== undefined && v.selectedOption !== correct) missed.push(v.playerId as string)
   })
   await closeRound(room, players, new Map(Object.entries(results).map(([id, r]) => [id, r.points])), {
     'currentPayload.correct': correct ?? -1,
     'currentPayload.explain': explain,
     'currentPayload.results': results,
+    'currentPayload.missed': missed,
+    'currentPayload.misses': addMisses((room.currentPayload as QuizPayload).misses, missed),
   })
 }
 

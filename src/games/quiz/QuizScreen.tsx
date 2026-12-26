@@ -5,10 +5,12 @@ import { RoundTimer } from '@/components/game/RoundTimer'
 import { ScoreCard } from '@/components/game/ScoreCard'
 import { ErrorBanner } from '@/components/ui'
 import { AnswerResult } from '@/games/quiz/AnswerResult'
+import { MissNotes } from '@/games/quiz/MissNotes'
 import { OptionButton } from '@/games/quiz/OptionButton'
 import { QuestionCard } from '@/games/quiz/QuestionCard'
 import { ReportQuestion } from '@/games/quiz/ReportQuestion'
 import { submitQuizAnswer } from '@/games/quiz/actions'
+import { missEntries } from '@/games/quiz/misses'
 import { optionLook } from '@/games/quiz/optionLook'
 import { VARIANTS } from '@/games/quiz/variants'
 import type { GameScreenProps } from '@/games/types'
@@ -72,6 +74,7 @@ export function QuizScreen({ state, uid }: GameScreenProps) {
             correctText={payload.correct != null ? payload.options[payload.correct] : undefined}
           />
         )}
+        {reveal && <MissNotes entries={missEntries(payload, state.players, 'now')} uid={uid} />}
         {!reveal && <RoundTimer room={room} now={now} waitLeft={waitLeft} />}
         <QuestionCard payload={payload} reveal={reveal}>
           {reveal && <ReportQuestion room={room} uid={uid} onError={setError} />}

@@ -109,6 +109,8 @@ export interface QuizPayload {
   // revelação
   correct?: number
   results?: Record<string, { ok: boolean; points: number }> // por jogador
+  misses?: Record<string, number> // erros de cada um na partida até aqui
+  missed?: string[] // quem errou esta pergunta
 }
 
 export interface StopPayload {
@@ -123,10 +125,12 @@ export interface StopPayload {
 export interface ImpostorPayload {
   kind: 'impostor'
   category: string
+  players?: string[] // quem recebeu carta nesta rodada
   // revelação
   word?: string
   impostorId?: string
   caught?: boolean
+  left?: boolean // o impostor saiu da sala: ninguém pontua
 }
 
 export interface QuemSouQA {

@@ -88,7 +88,9 @@ describe('quem pontua e sai não trava a partida', () => {
     await open('impostor')
     await pass(61_000)
     expect(roomNow().status).toBe('voting')
-    await leave('ana')
+    // Se quem sai é o impostor, a rodada acaba na hora (tests/corridas.test.ts)
+    const { impostorId } = fs.peek(`rooms/${CODE}/secrets/1:1`) as { impostorId: string }
+    await leave(['ana', 'bia'].find((id) => id !== impostorId)!)
     await pass(50_000)
     expect(roomNow().status).toBe('reveal')
   })

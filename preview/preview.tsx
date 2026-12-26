@@ -70,6 +70,8 @@ const screens: Record<string, () => JSX.Element> = {
   ...Object.fromEntries((Object.keys(RULES) as GameType[]).map((g) => [`lobby-${g}`, () => <Lobby state={base({ gameType: g, game: 0, config: RULES[g].defaultConfig() })} uid="me" onPlayers={() => {}} />])),
   quiz: () => <Game state={{ ...base({ status: 'playing', currentPayload: quizPayload }), quizAnswers: [{ id: 'x', round: 3, playerId: 'p2', selectedOption: 1, answeredAt: now }] }} />,
   reveal: () => <Game state={{ ...base({ status: 'reveal', currentPayload: { ...quizPayload, correct: 1, results: { me: { ok: true, points: 812 }, p2: { ok: false, points: 0 } } } }), quizAnswers: [{ id: 'x', round: 3, playerId: 'me', selectedOption: 1, answeredAt: now }] }} />,
+  erros: () => <Game state={{ ...base({ status: 'reveal', currentPayload: { ...quizPayload, correct: 1, results: { me: { ok: false, points: 0 } }, missed: ['me', 'p2', 'p3'], misses: { me: 3, p2: 5, p3: 8 } } }), quizAnswers: [{ id: 'x', round: 3, playerId: 'me', selectedOption: 0, answeredAt: now }] }} />,
+  finalerros: () => <FinalScreen state={base({ status: 'finished', currentPayload: { ...quizPayload, missed: [], misses: { me: 3, p2: 5, p3: 8 } } })} uid="me" onLeave={() => {}} />,
   stop: () => <Game state={base({ gameType: 'stop', config: stopCfg, status: 'playing', currentPayload: stopPayload, endsAt: now + 50000, durationMs: 90000 })} />,
   voting: () => <Game state={{ ...base({ gameType: 'stop', config: stopCfg, status: 'voting', currentPayload: stopPayload, endsAt: now + 40000, durationMs: 60000 }), stopAnswers,
     stopVotes: [{ id: 'v', round: 1, voterId: 'p2', votes: {}, confirmed: { Animal: true } }],

@@ -57,9 +57,10 @@ export async function startQuemSouRound(room: Room, round: number) {
 export function guessMatches(guess: string, characterId: string): boolean {
   const ch = CHARACTERS_BY_ID.get(characterId)
   if (!ch) return false
-  const g = normalize(guess).replace(/[^a-z ]/g, '').trim()
+  const clean = (t: string) => normalize(t).replace(/[^a-z ]/g, '').trim()
+  const g = clean(guess)
   if (!g) return false
-  return [normalize(ch.name), ...ch.aliases].some((a) => a === g)
+  return [ch.name, ...ch.aliases].some((a) => clean(a) === g)
 }
 
 /** Fecha a rodada do Quem sou eu? (acertou, desistiu, errou demais ou acabou o tempo). */

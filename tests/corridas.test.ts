@@ -1,9 +1,11 @@
 import { act } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { impostorFinalize } from '@/games/impostor/actions'
-import { CHARACTERS_BY_ID } from '@/games/quemsou/data'
+import { CHARACTERS, CHARACTERS_BY_ID } from '@/games/quemsou/data'
+import { guessMatches } from '@/games/quemsou/actions'
 import { finalizeStopRound } from '@/games/stop/actions'
 import { scoreStopRound } from '@/games/stop/scoring'
+import { themeSequence } from '@/games/tecla/rules'
 import { startGame } from '@/services/gameFlow'
 import { saveMove } from '@/services/moves'
 import { leaveRoom } from '@/services/rooms'
@@ -133,4 +135,32 @@ it('quem sou eu: palpite certo no último instante vale', async () => {
   expect(roomNow().status).toBe('reveal')
   expect(p.guessedRight).toBe(true)
   expect(player(guesserId)!.score).toBe(300)
+})
+
+it('impostor: se o impostor sai da sala, a rodada acaba sem pontos', async () => {
+  await open('impostor')
+  const { impostorId } = fs.peek(`rooms/${CODE}/secrets/1:1`) as { impostorId: string }
+  const innocent = IDS.find((id) => id !== impostorId && id !== 'host')!
+  await leave(innocent)
+  expect(roomNow().status).toBe('playing')
+  await leave(impostorId)
+  await pass(20_000) // se quem saiu era o anfitrião, outra pessoa assume antes
+  expect(roomNow().currentPayload).toMatchObject({ left: true, caught: false })
+  for (const id of Object.keys(phones)) expect(player(id)!.score).toBe(0)
+})
+
+it('relâmpago: temas criados pela turma sempre entram no sorteio', () => {
+  const pool = ['Nome', 'Animal', 'Cor', 'Objeto', 'Marca', 'Comida', 'Bandas gospel', 'Coisas de igreja']
+  for (let i = 0; i < 50; i++) {
+    const s = themeSequence(pool, 3)
+    expect(s.length).toBe(3)
+    expect(s).toEqual(expect.arrayContaining(['Bandas gospel', 'Coisas de igreja']))
+    expect(new Set(themeSequence(pool, 8)).size).toBe(8)
+    expect(themeSequence(pool, 12).length).toBe(12)
+    expect(themeSequence(['Bandas gospel', 'X'], 1).length).toBe(1)
+  }
+})
+
+it('quem sou eu: o nome mostrado e os apelidos valem como palpite', () => {
+  for (const c of CHARACTERS) for (const g of [c.name, ...c.aliases]) expect(guessMatches(g, c.id), g).toBe(true)
 })

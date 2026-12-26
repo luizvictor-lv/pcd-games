@@ -5,6 +5,8 @@ import { ScoreCard } from '@/components/game/ScoreCard'
 import { GamePickerSheet } from '@/components/room/GamePickerSheet'
 import { Podium } from '@/components/room/Podium'
 import { Button, ErrorBanner } from '@/components/ui'
+import { MissNotes } from '@/games/quiz/MissNotes'
+import { missEntries } from '@/games/quiz/misses'
 import type { RoomState } from '@/hooks/useRoomState'
 import { sfx } from '@/lib/sound'
 import { friendlyError } from '@/services/errors'
@@ -54,6 +56,10 @@ export function FinalScreen({ state, uid, onLeave }: { state: RoomState; uid: st
 
       <div className="flex flex-col gap-5 lg:pt-4">
         {ranked.length > 3 && <ScoreCard state={state} uid={uid} title="Esta partida" />}
+
+        {room.currentPayload?.kind === 'quiz' && (
+          <MissNotes entries={missEntries(room.currentPayload, state.players, 'all')} uid={uid} title="Dever de casa" />
+        )}
 
         {/* A partir da 2ª partida na sala, mostra quem lidera a noite */}
         {room.game >= 2 && celebrate && <NightBoard players={state.players} meId={uid} games={room.game} includeCurrent final />}

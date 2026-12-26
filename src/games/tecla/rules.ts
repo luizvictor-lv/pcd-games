@@ -1,19 +1,26 @@
 import { defaultTeclaConfig, startTeclaRound, teclaApplyPlay, teclaCloseRound, teclaDropGone, teclaTimeout, teclaVeto } from './actions'
 import type { GameRules } from '@/games/types'
-import { DEFAULT_THEMES } from '@/games/stop/data'
+import { ALL_THEMES, DEFAULT_THEMES } from '@/games/stop/data'
 import { shuffle } from '@/lib/random'
 import type { TeclaConfig, TeclaPayload } from '@/types'
 
 type Plays = Record<string, { letter?: string; word?: string }>
+
+/** Sorteia os temas da partida. Os que a turma criou entram sempre que couberem. */
+export function themeSequence(pool: string[], rounds: number): string[] {
+  const own = shuffle(pool.filter((t) => !ALL_THEMES.includes(t)))
+  const ready = shuffle(pool.filter((t) => ALL_THEMES.includes(t)))
+  const sequence = shuffle([...own, ...ready].slice(0, rounds))
+  while (sequence.length < rounds) sequence.push(...shuffle(pool))
+  return sequence.slice(0, rounds)
+}
 
 export const teclaRules: GameRules = {
   defaultConfig: defaultTeclaConfig,
   async prepare(room) {
     const c = room.config as TeclaConfig
     const pool = c.themes.length ? c.themes : [...DEFAULT_THEMES]
-    const sequence: string[] = []
-    while (sequence.length < c.rounds) sequence.push(...shuffle(pool))
-    return { ...c, sequence: sequence.slice(0, c.rounds) }
+    return { ...c, sequence: themeSequence(pool, c.rounds) }
   },
   startRound: startTeclaRound,
   tick({ state, room, players, active, now, gr, run }) {

@@ -45,7 +45,10 @@ Fonte Bricolage Grotesque. Sons por WebAudio (`src/lib/sound.ts`).
 - **Pontos em dobro:** todo fechamento de rodada passa por `closeRound` (transação).
 - **Stop:** palavra igual recebe o mesmo resultado para todos que a escreveram.
 - **Quem sou eu?:** palpite certo no último segundo vale.
-- Testes em `tests/corridas.test.ts`.
+- **Temas criados no Relâmpago** sempre entram no sorteio, se couberem nas rodadas (`themeSequence`).
+- **Impostor:** se o impostor sai da sala, a rodada acaba e ninguém pontua.
+- **Brincadeira de quem erra** (Quiz Bíblico, Verdade ou Mentira, Complete o versículo): aos 3, 5 e 7+ erros, na resposta e no fim da partida. Frases em `src/games/quiz/misses.ts`. Erros em `currentPayload.misses`; não responder não conta.
+- Testes em `tests/corridas.test.ts` e `tests/erros.test.ts`.
 
 ## Conforto dos jogadores
 - **Tela sempre acesa** na sala (`src/hooks/useWakeLock.ts`), para o celular do anfitrião não apagar e travar a partida.
