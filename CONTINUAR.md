@@ -40,6 +40,13 @@ Fonte Bricolage Grotesque. Sons por WebAudio (`src/lib/sound.ts`).
 - **Complete o versículo:** 90 itens, conferidos com o texto da Almeida.
 - As regras do Firestore mudaram: publicar `firestore.rules` no console.
 
+## Correções de 26/12/2026
+- **Stop Relâmpago:** temas próprios (`AddThemeField`, comum ao Stop); quem sai da sala sai da rodada na hora; "Não vale" junto com outra jogada não apaga a jogada.
+- **Pontos em dobro:** todo fechamento de rodada passa por `closeRound` (transação).
+- **Stop:** palavra igual recebe o mesmo resultado para todos que a escreveram.
+- **Quem sou eu?:** palpite certo no último segundo vale.
+- Testes em `tests/corridas.test.ts`.
+
 ## Conforto dos jogadores
 - **Tela sempre acesa** na sala (`src/hooks/useWakeLock.ts`), para o celular do anfitrião não apagar e travar a partida.
 - **Voltar por outro aparelho/navegador:** quem entra com o mesmo apelido de alguém sem sinal há 90 s (`RECLAIM_AFTER_MS`) ocupa o lugar; o anfitrião junta os pontos e apaga o lugar antigo (`mergeReturningSeats` + `src/hooks/useSeatMerge.ts`). Não precisa mudar as regras do Firestore.

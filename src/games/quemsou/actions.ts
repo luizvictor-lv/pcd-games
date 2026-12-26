@@ -3,7 +3,8 @@ import { CHARACTERS, CHARACTERS_BY_ID } from '@/games/quemsou/data'
 import { serverNow } from '@/lib/clock'
 import { getDb } from '@/lib/firebase'
 import { normalize } from '@/lib/text'
-import { addPoints, fetchOnlinePlayers } from '@/services/players'
+import { closeRound } from '@/services/closeRound'
+import { fetchOnlinePlayers } from '@/services/players'
 import { roomRef, roundKey } from '@/services/refs'
 import { timing } from '@/services/timing'
 import type { CardDoc, Player, QuemSouConfig, QuemSouPayload, Room } from '@/types'
@@ -71,7 +72,6 @@ export async function quemSouFinalize(room: Room, right: boolean, players: Playe
   const ch = CHARACTERS_BY_ID.get(sec.data()?.characterId as string)
   const left = Math.max(0, (room.endsAt ?? serverNow()) - serverNow())
   const points = right ? 300 + Math.round(700 * (left / Math.max(1, room.durationMs))) : 0
-  const batch = writeBatch(db)
   const totals = new Map([[payload.guesserId, points]])
   if (right) {
     // quem respondeu as perguntas também ganha um pouco
@@ -83,16 +83,11 @@ export async function quemSouFinalize(room: Room, right: boolean, players: Playe
       }
     })
   }
-  addPoints(batch, room.code, players, totals)
-  batch.update(roomRef(room.code), {
-    status: 'reveal',
+  await closeRound(room, players, totals, {
     'currentPayload.character': ch?.name ?? '?',
     'currentPayload.guessedRight': right,
     'currentPayload.points': points,
-    endsAt: null,
-    updatedAt: serverTimestamp(),
   })
-  await batch.commit()
 }
 
 /** Só o anfitrião consegue ler o segredo; usado pelo motor dele. */

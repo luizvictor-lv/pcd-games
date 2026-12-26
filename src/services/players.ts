@@ -1,4 +1,4 @@
-import { doc, getDocs, increment, updateDoc, type WriteBatch } from 'firebase/firestore'
+import { doc, getDocs, increment, updateDoc, type Transaction, type WriteBatch } from 'firebase/firestore'
 import { onlinePlayers } from '@/services/presence'
 import { ms, playersCol, roundKey } from '@/services/refs'
 import type { Player, Room } from '@/types'
@@ -42,11 +42,11 @@ export async function currentPlayers(code: string): Promise<Player[]> {
 /**
  * Soma pontos numa gravação em lote. Quem saiu da sala é ignorado:
  * atualizar um jogador que não existe mais derruba o lote inteiro e trava a partida.
- * SEMPRE use esta função para pontuar.
+ * SEMPRE use esta função para pontuar (o `closeRound` já usa).
  */
-export function addPoints(batch: WriteBatch, code: string, players: Player[], points: Map<string, number>) {
+export function addPoints(batch: WriteBatch | Transaction, code: string, players: Player[], points: Map<string, number>) {
   const present = new Set(players.map((p) => p.id))
   for (const [id, pts] of points) {
-    if (pts > 0 && present.has(id)) batch.update(doc(playersCol(code), id), { score: increment(pts) })
+    if (pts > 0 && present.has(id)) (batch as WriteBatch).update(doc(playersCol(code), id), { score: increment(pts) })
   }
 }

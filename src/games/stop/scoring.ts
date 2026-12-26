@@ -23,9 +23,11 @@ export function scoreStopRound(
         let valid = 0
         let invalid = 0
         let dup = 0
+        // Palavra igual, resultado igual: o voto conta para todos que a escreveram
+        const owners = answers.filter((x) => normalize(x.answers[theme] ?? '') === w).map((x) => x.playerId)
         for (const v of votes) {
-          if (v.voterId === a.playerId) continue
-          const vote = v.votes[key]
+          const voted = owners.find((id) => id !== v.voterId && v.votes[`${id}|${theme}`])
+          const vote = voted && v.votes[`${voted}|${theme}`]
           if (vote === 'valid') valid++
           else if (vote === 'invalid') invalid++
           else if (vote === 'duplicate') dup++

@@ -4,7 +4,8 @@ import { drawOptions, guessIsRight, wordLabel, wordMask } from '@/games/desenho/
 import { serverNow } from '@/lib/clock'
 import { getDb } from '@/lib/firebase'
 import { shuffle } from '@/lib/random'
-import { addPoints, fetchOnlinePlayers } from '@/services/players'
+import { closeRound } from '@/services/closeRound'
+import { fetchOnlinePlayers } from '@/services/players'
 import { roomRef, roundKey } from '@/services/refs'
 import { timing } from '@/services/timing'
 import type { ActMode, CardDoc, DesenhoConfig, DesenhoPayload, MoveDoc, Player, Room } from '@/types'
@@ -131,15 +132,9 @@ export async function finishDesenho(room: Room, players: Player[], moves: MoveDo
   const performer = p.mode === 'mimica' ? (count ? MIME_POINTS : 0) : count * DRAWER_PER_HIT
   const points = { ...hits, ...(performer ? { [p.performerId]: performer } : {}) }
 
-  const batch = writeBatch(getDb())
-  addPoints(batch, room.code, players, new Map(Object.entries(points)))
-  batch.update(roomRef(room.code), {
-    status: 'reveal',
+  await closeRound(room, players, new Map(Object.entries(points)), {
     'currentPayload.word': entry ? wordLabel(entry) : '',
     'currentPayload.hits': hits,
     'currentPayload.points': points,
-    endsAt: null,
-    updatedAt: serverTimestamp(),
   })
-  await batch.commit()
 }

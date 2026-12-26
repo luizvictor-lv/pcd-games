@@ -39,7 +39,14 @@ export function TeclaSettings({ config, editable, onChange }: GameSettingsProps<
         onChange={(seconds) => onChange({ ...config, seconds })}
       />
       <div>
-        <ChipPicker label="Temas sorteados" options={options} selected={config.themes} onToggle={toggle} disabled={!editable} />
+        <ChipPicker
+          label="Temas sorteados"
+          hint={config.themes.length > config.rounds ? `saem ${config.rounds} dos ${config.themes.length} marcados` : undefined}
+          options={options}
+          selected={config.themes}
+          onToggle={toggle}
+          disabled={!editable}
+        />
         {editable && (
           <AddThemeField
             options={options}

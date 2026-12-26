@@ -1,4 +1,4 @@
-import { defaultTeclaConfig, startTeclaRound, teclaApplyPlay, teclaCloseRound, teclaTimeout, teclaVeto } from './actions'
+import { defaultTeclaConfig, startTeclaRound, teclaApplyPlay, teclaCloseRound, teclaDropGone, teclaTimeout, teclaVeto } from './actions'
 import type { GameRules } from '@/games/types'
 import { DEFAULT_THEMES } from '@/games/stop/data'
 import { shuffle } from '@/lib/random'
@@ -23,21 +23,33 @@ export const teclaRules: GameRules = {
     const play = (mine?.data.plays as Plays | undefined)?.[String(p.turn)]
     const lateBy = room.endsAt == null ? -1 : now - room.endsAt
 
-    if (p.closing) {
-      if (lateBy > 300) run(`tecla-close:${gr}:${p.turn}:${p.plays.length}`, () => teclaCloseRound(room, players))
-    } else {
-      if (play) run(`tecla-play:${gr}:${p.turn}`, () => teclaApplyPlay(room, play, players))
-      // Vale também se a jogada enviada não foi aceita: a rodada nunca fica presa
-      if (lateBy > (play ? 4000 : 1200)) run(`tecla-out:${gr}:${p.turn}`, () => teclaTimeout(room, players))
+    // Uma coisa por vez, nesta ordem: duas mudanças juntas apagariam uma à outra
+    if (p.closing && lateBy > 300) {
+      run(`tecla-close:${gr}:${p.turn}:${p.plays.length}`, () => teclaCloseRound(room, players))
+      return
     }
 
     // Contestação da última palavra: mais da metade dos outros precisa marcar "Não vale"
     const last = [...p.plays].reverse().find((x) => !x.vetoed)
-    if (!last) return
-    const judges = active.filter((x) => x.id !== last.playerId)
-    const votes = state.moves.filter(
-      (m) => m.playerId !== last.playerId && (m.data.vetoes as Record<string, boolean> | undefined)?.[String(last.turn)] === true,
-    ).length
-    if (judges.length && votes > judges.length / 2) run(`tecla-veto:${gr}:${last.turn}`, () => teclaVeto(room, last.turn, players))
+    if (last) {
+      const judges = active.filter((x) => x.id !== last.playerId)
+      const votes = state.moves.filter(
+        (m) => m.playerId !== last.playerId && (m.data.vetoes as Record<string, boolean> | undefined)?.[String(last.turn)] === true,
+      ).length
+      if (judges.length && votes > judges.length / 2) {
+        run(`tecla-veto:${gr}:${last.turn}`, () => teclaVeto(room, last.turn, players))
+        return
+      }
+    }
+
+    if (players.length && p.alive.some((id) => !players.some((x) => x.id === id))) {
+      run(`tecla-saiu:${gr}:${p.turn}:${p.alive.length}`, () => teclaDropGone(room, players))
+      return
+    }
+
+    if (p.closing) return
+    if (play) run(`tecla-play:${gr}:${p.turn}`, () => teclaApplyPlay(room, play, players))
+    // Vale também se a jogada enviada não foi aceita: a rodada nunca fica presa
+    if (lateBy > (play ? 4000 : 1200)) run(`tecla-out:${gr}:${p.turn}`, () => teclaTimeout(room, players))
   },
 }

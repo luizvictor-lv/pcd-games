@@ -1,7 +1,8 @@
 import { collection, doc, getDoc, getDocs, query, serverTimestamp, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { IMPOSTOR_WORDS } from '@/games/impostor/data'
 import { getDb } from '@/lib/firebase'
-import { addPoints, fetchOnlinePlayers } from '@/services/players'
+import { closeRound } from '@/services/closeRound'
+import { fetchOnlinePlayers } from '@/services/players'
 import { roomRef, roundKey } from '@/services/refs'
 import { timing } from '@/services/timing'
 import type { CardDoc, ImpostorConfig, ImpostorPayload, Player, Room } from '@/types'
@@ -83,7 +84,6 @@ export async function impostorFinalize(room: Room, players: Player[]) {
   const tie = sorted.length > 1 && sorted[1][1] === top?.[1]
   const caught = !!top && !tie && top[0] === impostorId
 
-  const batch = writeBatch(db)
   const points = new Map<string, number>()
   for (const p of players) {
     let pts = 0
@@ -91,14 +91,9 @@ export async function impostorFinalize(room: Room, players: Player[]) {
     else pts = (caught ? 100 : 0) + (votes.get(p.id) === impostorId ? 50 : 0)
     points.set(p.id, pts)
   }
-  addPoints(batch, room.code, players, points)
-  batch.update(roomRef(room.code), {
-    status: 'reveal',
+  await closeRound(room, players, points, {
     'currentPayload.word': word,
     'currentPayload.impostorId': impostorId,
     'currentPayload.caught': caught,
-    endsAt: null,
-    updatedAt: serverTimestamp(),
   })
-  await batch.commit()
 }

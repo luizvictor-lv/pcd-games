@@ -1,9 +1,9 @@
-import { serverTimestamp, Timestamp, updateDoc, writeBatch } from 'firebase/firestore'
+import { serverTimestamp, Timestamp, updateDoc } from 'firebase/firestore'
 import { DEFAULT_THEMES, STOP_LETTERS } from '@/games/stop/data'
 import { serverNow } from '@/lib/clock'
-import { getDb } from '@/lib/firebase'
 import { firstLetter } from '@/lib/text'
-import { addPoints, fetchOnlinePlayers } from '@/services/players'
+import { closeRound } from '@/services/closeRound'
+import { fetchOnlinePlayers } from '@/services/players'
 import { roomRef } from '@/services/refs'
 import { timing, timingWithLead } from '@/services/timing'
 import type { Player, Room, TeclaConfig, TeclaPayload, TeclaPlay } from '@/types'
@@ -134,6 +134,29 @@ export async function teclaTimeout(room: Room, players: Player[]) {
   })
 }
 
+/** Alguém saiu da sala: sai também da rodada, sem fazer a turma esperar a vez. */
+export async function teclaDropGone(room: Room, players: Player[]) {
+  if (room.status !== 'playing') return
+  const p = room.currentPayload as TeclaPayload
+  const here = new Set(players.map((x) => x.id))
+  const alive = p.alive.filter((id) => here.has(id))
+  const out = [...p.out, ...p.alive.filter((id) => !here.has(id))]
+  if (p.closing) {
+    await updateDoc(roomRef(room.code), { currentPayload: { ...p, alive, out }, updatedAt: serverTimestamp() })
+    return
+  }
+  if (alive.length <= 1 && p.order.length > 1) {
+    await teclaStartClosing(room, { ...p, alive, out }, 'last', players)
+    return
+  }
+  const passTurn = !here.has(p.current)
+  await updateDoc(roomRef(room.code), {
+    currentPayload: { ...p, alive, out, ...(passTurn ? { turn: p.turn + 1, current: nextInOrder(p, alive, p.current) } : {}) },
+    ...(passTurn ? timing((room.config as TeclaConfig).seconds) : {}),
+    updatedAt: serverTimestamp(),
+  })
+}
+
 /** A turma não aceitou a palavra: quem jogou sai e a letra volta. */
 export async function teclaVeto(room: Room, turn: number, players: Player[]) {
   if (room.status !== 'playing') return
@@ -175,19 +198,10 @@ export async function teclaVeto(room: Room, turn: number, players: Player[]) {
 }
 
 async function teclaFinalize(room: Room, p: TeclaPayload, reason: 'last' | 'letters', players: Player[]) {
-  const db = getDb()
-  const batch = writeBatch(db)
   const gain = new Map<string, number>()
   for (const play of p.plays) if (!play.vetoed) gain.set(play.playerId, (gain.get(play.playerId) ?? 0) + TECLA_PLAY_POINTS)
   const winners = p.order.length > 1 || reason === 'letters' ? p.alive : []
   const bonus = reason === 'last' ? TECLA_WIN_POINTS : TECLA_SURVIVE_POINTS
   for (const id of winners) gain.set(id, (gain.get(id) ?? 0) + bonus)
-  addPoints(batch, room.code, players, gain)
-  batch.update(roomRef(room.code), {
-    status: 'reveal',
-    currentPayload: { ...p, winners, reason },
-    endsAt: null,
-    updatedAt: serverTimestamp(),
-  })
-  await batch.commit()
+  await closeRound(room, players, gain, { currentPayload: { ...p, winners, reason } })
 }

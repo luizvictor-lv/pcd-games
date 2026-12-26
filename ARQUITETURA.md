@@ -33,7 +33,7 @@ Leia antes de mudar o app. Imports usam `@/`, que aponta para `src/`.
 6. Coloque a tela em `preview/preview.tsx` e um teste em `tests/`.
 
 ## Regras que evitam problemas
-- **Pontos: sempre com `addPoints`.** Atualizar quem já saiu derruba a gravação e trava a partida.
+- **Fechar rodada: sempre com `closeRound`** (`src/services/closeRound.ts`). Soma os pontos uma vez só, mesmo com dois celulares comandando, e ignora quem já saiu (via `addPoints`).
 - **Leituras custam caro.** Um documento escutado por 8 celulares gasta 8 leituras a cada mudança. Escute só o necessário e não grave a cada tecla.
 - **`rules.ts` e `actions.ts` não importam telas.**
 - **Nada de repetir visual.** Se a mesma marcação aparecer pela segunda vez, vira componente em `ui/` ou `game/`.

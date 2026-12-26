@@ -10,7 +10,6 @@ import {
   Timestamp,
   updateDoc,
   where,
-  writeBatch,
 } from 'firebase/firestore'
 import { STOP_LETTERS } from '@/games/stop/data'
 import { scoreStopRound } from '@/games/stop/scoring'
@@ -18,7 +17,7 @@ import { serverNow } from '@/lib/clock'
 import { getDb } from '@/lib/firebase'
 import { normalize } from '@/lib/text'
 import { validateStopWord } from '@/services/aiService'
-import { addPoints } from '@/services/players'
+import { closeRound } from '@/services/closeRound'
 import { roomRef, roundKey } from '@/services/refs'
 import { timing } from '@/services/timing'
 import type { AiVerdict, Player, Room, RoundDoc, StopConfig, StopPayload, StopResult } from '@/types'
@@ -151,11 +150,7 @@ export async function finalizeStopRound(room: Room, players: Player[]) {
     totals.set(pid, (totals.get(pid) ?? 0) + r.points)
   }
 
-  const batch = writeBatch(db)
-  batch.set(doc(db, 'rooms', room.code, 'rounds', gr), { results }, { merge: true })
-  addPoints(batch, room.code, players, totals)
-  batch.update(roomRef(room.code), { status: 'reveal', endsAt: null, updatedAt: serverTimestamp() })
-  await batch.commit()
+  await closeRound(room, players, totals, {}, (tx) => tx.set(doc(db, 'rooms', room.code, 'rounds', gr), { results }, { merge: true }))
 }
 
 export async function saveStopAnswers(room: Room, uid: string, answers: Record<string, string>) {

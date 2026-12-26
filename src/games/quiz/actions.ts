@@ -8,7 +8,7 @@ import { serverNow } from '@/lib/clock'
 import { getDb } from '@/lib/firebase'
 import { shuffle } from '@/lib/random'
 import { reformulateQuiz } from '@/services/aiService'
-import { addPoints } from '@/services/players'
+import { closeRound } from '@/services/closeRound'
 import { ms, roomRef, roundKey } from '@/services/refs'
 import { timingWithLead } from '@/services/timing'
 import type { Player, QuizConfig, QuizPayload, Room } from '@/types'
@@ -116,7 +116,6 @@ export async function revealQuiz(room: Room, players: Player[]) {
 
   const start = room.startedAt ?? (room.endsAt ?? serverNow()) - room.durationMs
   const total = Math.max(1, room.durationMs)
-  const batch = writeBatch(db)
   const results: NonNullable<QuizPayload['results']> = {}
   answers.forEach((a) => {
     // 'estimate': a resposta do próprio anfitrião pode ainda estar pendente
@@ -127,16 +126,11 @@ export async function revealQuiz(room: Room, players: Player[]) {
     const points = ok ? 500 + Math.round(500 * Math.max(0, 1 - elapsed / total)) : 0
     results[v.playerId as string] = { ok, points }
   })
-  addPoints(batch, room.code, players, new Map(Object.entries(results).map(([id, r]) => [id, r.points])))
-  batch.update(roomRef(room.code), {
-    status: 'reveal',
+  await closeRound(room, players, new Map(Object.entries(results).map(([id, r]) => [id, r.points])), {
     'currentPayload.correct': correct ?? -1,
     'currentPayload.explain': explain,
     'currentPayload.results': results,
-    endsAt: null,
-    updatedAt: serverTimestamp(),
   })
-  await batch.commit()
 }
 
 export async function submitQuizAnswer(room: Room, uid: string, option: number) {

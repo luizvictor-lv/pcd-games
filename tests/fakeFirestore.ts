@@ -159,8 +159,17 @@ export function writeBatch() {
   }
 }
 export async function runTransaction(_db: unknown, fn: (tx: unknown) => Promise<unknown>) {
-  const b = writeBatch()
-  const out = await fn({ get: getDoc, set: b.set, update: b.update })
-  await b.commit()
-  return out
+  // Como no Firestore: se algo lido mudou antes de gravar, tenta de novo
+  for (;;) {
+    const b = writeBatch()
+    const seen = new Map<string, Data | undefined>()
+    const get = async (r: Ref) => {
+      seen.set(r.path, store.get(r.path))
+      return { ...(await getDoc(r)) }
+    }
+    const out = await fn({ get, set: b.set, update: b.update })
+    if ([...seen].some(([p, v]) => store.get(p) !== v)) continue
+    await b.commit()
+    return out
+  }
 }
