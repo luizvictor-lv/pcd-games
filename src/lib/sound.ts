@@ -120,6 +120,10 @@ export const sfx = {
     tone(880, 0.07, 0.14, 'triangle')
     vibrate(25)
   },
+  double() {
+    ;[392, 523, 659, 784, 1047].forEach((n, i) => tone(n, i * 0.08, i === 4 ? 0.45 : 0.1, 'square', 0.08))
+    vibrate([40, 40, 40, 40, 160])
+  },
   join() {
     tone(784, 0, 0.08, 'sine', 0.1)
     tone(1175, 0.07, 0.12, 'sine', 0.1)

@@ -5,8 +5,9 @@ import { ScoreCard } from '@/components/game/ScoreCard'
 import { GamePickerSheet } from '@/components/room/GamePickerSheet'
 import { Podium } from '@/components/room/Podium'
 import { Button, ErrorBanner } from '@/components/ui'
-import { MissNotes } from '@/games/quiz/MissNotes'
-import { missEntries } from '@/games/quiz/misses'
+import { JokeList } from '@/games/quiz/JokeList'
+import { TrophyCard } from '@/games/quiz/TrophyCard'
+import { homework, trophies } from '@/games/quiz/jokes'
 import type { RoomState } from '@/hooks/useRoomState'
 import { sfx } from '@/lib/sound'
 import { friendlyError } from '@/services/errors'
@@ -58,7 +59,10 @@ export function FinalScreen({ state, uid, onLeave }: { state: RoomState; uid: st
         {ranked.length > 3 && <ScoreCard state={state} uid={uid} title="Esta partida" />}
 
         {room.currentPayload?.kind === 'quiz' && (
-          <MissNotes entries={missEntries(room.currentPayload, state.players, 'all')} uid={uid} title="Dever de casa" />
+          <>
+            <TrophyCard trophies={trophies(room.currentPayload, state.players)} uid={uid} />
+            <JokeList jokes={homework(room.currentPayload, state.players, room.game)} uid={uid} title="Dever de casa" />
+          </>
         )}
 
         {/* A partir da 2ª partida na sala, mostra quem lidera a noite */}

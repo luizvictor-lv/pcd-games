@@ -47,8 +47,10 @@ Fonte Bricolage Grotesque. Sons por WebAudio (`src/lib/sound.ts`).
 - **Quem sou eu?:** palpite certo no último segundo vale.
 - **Temas criados no Relâmpago** sempre entram no sorteio, se couberem nas rodadas (`themeSequence`).
 - **Impostor:** se o impostor sai da sala, a rodada acaba e ninguém pontua.
-- **Brincadeira de quem erra** (Quiz Bíblico, Verdade ou Mentira, Complete o versículo): aos 3, 5 e 7+ erros, na resposta e no fim da partida. Frases em `src/games/quiz/misses.ts`. Erros em `currentPayload.misses`; não responder não conta.
-- Testes em `tests/corridas.test.ts` e `tests/erros.test.ts`.
+- **Brincadeiras dos jogos de pergunta** (`src/games/quiz/jokes.ts`, todas as frases ficam lá): 3, 5 e 7+ erros; 3, 5 e 7+ acertos seguidos; quem deixou o tempo acabar. No máximo 2 por pergunta, e as frases mudam a cada partida. O Quiz Geral usa frases neutras e não zoa quem erra.
+- **Troféus e "Dever de casa"** no fim da partida. Números de cada um em `currentPayload.stats` (`stats.ts`).
+- **Pergunta em dobro:** uma por partida, na segunda metade (`config.doubleRound`), a partir de 4 perguntas.
+- Testes em `tests/corridas.test.ts` e `tests/brincadeiras.test.ts`.
 
 ## Conforto dos jogadores
 - **Tela sempre acesa** na sala (`src/hooks/useWakeLock.ts`), para o celular do anfitrião não apagar e travar a partida.

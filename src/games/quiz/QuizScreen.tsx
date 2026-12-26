@@ -5,12 +5,13 @@ import { RoundTimer } from '@/components/game/RoundTimer'
 import { ScoreCard } from '@/components/game/ScoreCard'
 import { ErrorBanner } from '@/components/ui'
 import { AnswerResult } from '@/games/quiz/AnswerResult'
-import { MissNotes } from '@/games/quiz/MissNotes'
+import { DoubleBanner } from '@/games/quiz/DoubleBanner'
+import { JokeList } from '@/games/quiz/JokeList'
 import { OptionButton } from '@/games/quiz/OptionButton'
 import { QuestionCard } from '@/games/quiz/QuestionCard'
 import { ReportQuestion } from '@/games/quiz/ReportQuestion'
 import { submitQuizAnswer } from '@/games/quiz/actions'
-import { missEntries } from '@/games/quiz/misses'
+import { jokesNow } from '@/games/quiz/jokes'
 import { optionLook } from '@/games/quiz/optionLook'
 import { VARIANTS } from '@/games/quiz/variants'
 import type { GameScreenProps } from '@/games/types'
@@ -66,6 +67,7 @@ export function QuizScreen({ state, uid }: GameScreenProps) {
     >
       <div className="flex flex-col gap-4">
         <RoundHeader room={room} label={VARIANTS[payload.variant ?? 'quiz'].label} />
+        {payload.double && <DoubleBanner fresh={waitLeft > 0} compact={reveal} />}
         {/* No topo, para o botão "Pronto" nunca cobrir o resultado */}
         {reveal && (
           <AnswerResult
@@ -74,7 +76,7 @@ export function QuizScreen({ state, uid }: GameScreenProps) {
             correctText={payload.correct != null ? payload.options[payload.correct] : undefined}
           />
         )}
-        {reveal && <MissNotes entries={missEntries(payload, state.players, 'now')} uid={uid} />}
+        {reveal && <JokeList jokes={jokesNow(payload, state.players, uid, room.game, room.currentRound)} uid={uid} />}
         {!reveal && <RoundTimer room={room} now={now} waitLeft={waitLeft} />}
         <QuestionCard payload={payload} reveal={reveal}>
           {reveal && <ReportQuestion room={room} uid={uid} onError={setError} />}

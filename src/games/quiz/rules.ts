@@ -1,11 +1,13 @@
 import { defaultGeralConfig, defaultQuizConfig, defaultTFConfig, defaultVerseConfig, revealQuiz, startQuizRound } from '@/games/quiz/actions'
 import { buildQuizDeck, prefetchQuiz } from '@/games/quiz/deck'
+import { pickDoubleRound } from '@/games/quiz/stats'
 import type { GameRules } from '@/games/types'
 import type { QuizConfig, Room } from '@/types'
 
 async function prepare(room: Room) {
   const c = room.config as QuizConfig
-  return { ...c, ...(await buildQuizDeck(room, c)) }
+  const deck = await buildQuizDeck(room, c)
+  return { ...c, ...deck, doubleRound: pickDoubleRound(deck.rounds) }
 }
 
 /** Motor comum dos jogos de pergunta + alternativas. */

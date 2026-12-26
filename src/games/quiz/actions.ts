@@ -4,12 +4,13 @@ import { QUESTIONS_BY_ID, QUIZ_QUESTIONS } from '@/games/quiz/data/quizQuestions
 import { TF_BY_ID, TF_STATEMENTS } from '@/games/quiz/data/verdadeData'
 import { VERSES, VERSES_BY_ID } from '@/games/quiz/data/versiculoData'
 import { loadBank } from '@/games/quiz/deck'
-import { addMisses } from '@/games/quiz/misses'
+import { addTurns, type Turn } from '@/games/quiz/stats'
 import { serverNow } from '@/lib/clock'
 import { getDb } from '@/lib/firebase'
 import { shuffle } from '@/lib/random'
 import { reformulateQuiz } from '@/services/aiService'
 import { closeRound } from '@/services/closeRound'
+import { onlinePlayers } from '@/services/presence'
 import { ms, roomRef, roundKey } from '@/services/refs'
 import { timingWithLead } from '@/services/timing'
 import type { Player, QuizConfig, QuizPayload, Room } from '@/types'
@@ -92,7 +93,8 @@ export async function startQuizRound(room: Room, round: number) {
     options,
     reformulated,
     reference,
-    misses: prev?.misses ?? {},
+    double: config.doubleRound === round,
+    stats: prev?.stats ?? {},
   }
   const gr = `${room.game}:${round}`
   const batch = writeBatch(getDb())
@@ -120,23 +122,29 @@ export async function revealQuiz(room: Room, players: Player[]) {
   const start = room.startedAt ?? (room.endsAt ?? serverNow()) - room.durationMs
   const total = Math.max(1, room.durationMs)
   const results: NonNullable<QuizPayload['results']> = {}
-  const missed: string[] = []
+  const p = room.currentPayload as QuizPayload
+  const turns: Turn[] = []
   answers.forEach((a) => {
     // 'estimate': a resposta do próprio anfitrião pode ainda estar pendente
     const v = a.data({ serverTimestamps: 'estimate' })
     const elapsed = Math.max(0, (ms(v.answeredAt) ?? start + total) - start)
     const inTime = elapsed <= total + 1500 // tolerância para atraso de rede
     const ok = correct !== undefined && v.selectedOption === correct && inTime
-    const points = ok ? 500 + Math.round(500 * Math.max(0, 1 - elapsed / total)) : 0
+    const points = ok ? (500 + Math.round(500 * Math.max(0, 1 - elapsed / total))) * (p.double ? 2 : 1) : 0
     results[v.playerId as string] = { ok, points }
-    if (correct !== undefined && v.selectedOption !== correct) missed.push(v.playerId as string)
+    turns.push({ id: v.playerId as string, event: ok ? 'hit' : inTime ? 'miss' : 'late', ms: Math.min(elapsed, total) })
   })
+  // Quem estava na sala desde o começo da pergunta e não respondeu
+  for (const x of onlinePlayers(players)) {
+    if (!results[x.id] && x.joinedAt < start) turns.push({ id: x.id, event: 'late', ms: total })
+  }
+  const known = correct !== undefined ? turns : []
   await closeRound(room, players, new Map(Object.entries(results).map(([id, r]) => [id, r.points])), {
     'currentPayload.correct': correct ?? -1,
     'currentPayload.explain': explain,
     'currentPayload.results': results,
-    'currentPayload.missed': missed,
-    'currentPayload.misses': addMisses((room.currentPayload as QuizPayload).misses, missed),
+    'currentPayload.events': Object.fromEntries(known.map((t) => [t.id, t.event])),
+    'currentPayload.stats': addTurns(p.stats, known, total),
   })
 }
 

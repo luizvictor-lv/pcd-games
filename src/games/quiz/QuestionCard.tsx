@@ -7,8 +7,8 @@ export function QuestionCard({ payload, reveal, children }: { payload: QuizPaylo
   const variant = payload.variant ?? 'quiz'
   const { intro } = VARIANTS[variant]
   return (
-    <div className="card animate-pop p-5 md:p-7">
-      {intro && <p className="mb-1 text-sm font-semibold text-soft">{intro}</p>}
+    <div className={`card animate-pop p-5 md:p-7 ${payload.double && !reveal ? '!bg-sun' : ''}`}>
+      {intro && <p className={`mb-1 text-sm font-semibold ${payload.double && !reveal ? '' : 'text-soft'}`}>{intro}</p>}
       <h2 className="text-2xl leading-tight font-extrabold text-balance md:text-3xl lg:text-4xl">
         {variant === 'versiculo' ? `“${payload.question} …”` : payload.question}
       </h2>

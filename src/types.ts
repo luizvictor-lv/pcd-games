@@ -15,6 +15,7 @@ export interface QuizConfig {
   themes?: string[] // só no Quiz Geral
   used?: string[] // perguntas que já saíram nesta sala (para não repetir)
   deck?: string[] // ids das perguntas embaralhadas (definido ao iniciar)
+  doubleRound?: number // pergunta que vale o dobro (definido ao iniciar; 0 = nenhuma)
 }
 
 export interface StopConfig {
@@ -97,6 +98,19 @@ export interface TeclaPayload {
   reason?: 'last' | 'letters'
 }
 
+export type QuizEvent = 'hit' | 'miss' | 'late'
+
+/** Números de uma pessoa na partida (src/games/quiz/stats.ts). */
+export interface QuizStats {
+  hits: number
+  misses: number
+  late: number // vezes sem responder a tempo
+  streak: number // acertos seguidos agora
+  best: number // maior sequência
+  ms: number // tempo somado das respostas
+  rushed: number // erros respondendo rápido demais
+}
+
 export interface QuizPayload {
   kind: 'quiz'
   variant?: 'quiz' | 'geral' | 'verdade' | 'versiculo'
@@ -109,8 +123,9 @@ export interface QuizPayload {
   // revelação
   correct?: number
   results?: Record<string, { ok: boolean; points: number }> // por jogador
-  misses?: Record<string, number> // erros de cada um na partida até aqui
-  missed?: string[] // quem errou esta pergunta
+  double?: boolean // esta pergunta vale o dobro
+  events?: Record<string, QuizEvent> // o que cada um fez nesta pergunta
+  stats?: Record<string, QuizStats> // números de cada um na partida até aqui
 }
 
 export interface StopPayload {

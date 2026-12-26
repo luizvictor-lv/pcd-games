@@ -34,6 +34,8 @@ const base = (r: Partial<Room>): RoomState => ({
     currentPayload: null, startedAt: now, endsAt: now + 12000, durationMs: 20000, hostUid: 'me', createdAt: now, ...r } as Room,
 })
 const quizPayload = { kind: 'quiz' as const, questionId: 'q33', question: 'Quem Jesus ressuscitou em Betânia depois de quatro dias?', options: ['Jairo', 'Lázaro', 'Eutico', 'Estêvão'], reformulated: true, reference: 'João 11' }
+const st = (hits: number, misses: number, late: number, streak: number, best: number, ms: number, rushed: number) => ({ hits, misses, late, streak, best, ms, rushed })
+const stats = { me: st(7, 3, 0, 3, 4, 52000, 1), p2: st(5, 5, 0, 0, 2, 31000, 1), p3: st(2, 8, 0, 0, 1, 48000, 4), p4: st(3, 3, 4, 0, 2, 60000, 0), p5: st(4, 5, 1, 0, 2, 70000, 1) }
 const stopAnswers = [
   { id: '1', round: 1, playerId: 'me', answers: { Nome: 'Marcos', 'Cidade/Estado/País': 'Maceió', Animal: 'Macaco', 'Fruta/Verdura/Legume': 'Manga' } },
   { id: '2', round: 1, playerId: 'p2', answers: { Nome: 'Mariana', 'Cidade/Estado/País': 'Manaus', Animal: 'Macaco', 'Fruta/Verdura/Legume': 'Melão' } },
@@ -70,8 +72,9 @@ const screens: Record<string, () => JSX.Element> = {
   ...Object.fromEntries((Object.keys(RULES) as GameType[]).map((g) => [`lobby-${g}`, () => <Lobby state={base({ gameType: g, game: 0, config: RULES[g].defaultConfig() })} uid="me" onPlayers={() => {}} />])),
   quiz: () => <Game state={{ ...base({ status: 'playing', currentPayload: quizPayload }), quizAnswers: [{ id: 'x', round: 3, playerId: 'p2', selectedOption: 1, answeredAt: now }] }} />,
   reveal: () => <Game state={{ ...base({ status: 'reveal', currentPayload: { ...quizPayload, correct: 1, results: { me: { ok: true, points: 812 }, p2: { ok: false, points: 0 } } } }), quizAnswers: [{ id: 'x', round: 3, playerId: 'me', selectedOption: 1, answeredAt: now }] }} />,
-  erros: () => <Game state={{ ...base({ status: 'reveal', currentPayload: { ...quizPayload, correct: 1, results: { me: { ok: false, points: 0 } }, missed: ['me', 'p2', 'p3'], misses: { me: 3, p2: 5, p3: 8 } } }), quizAnswers: [{ id: 'x', round: 3, playerId: 'me', selectedOption: 0, answeredAt: now }] }} />,
-  finalerros: () => <FinalScreen state={base({ status: 'finished', currentPayload: { ...quizPayload, missed: [], misses: { me: 3, p2: 5, p3: 8 } } })} uid="me" onLeave={() => {}} />,
+  erros: () => <Game state={{ ...base({ status: 'reveal', currentPayload: { ...quizPayload, correct: 1, double: true, results: { me: { ok: true, points: 1624 } }, stats, events: { me: 'hit', p2: 'miss', p3: 'miss', p4: 'late' } } }), quizAnswers: [{ id: 'x', round: 3, playerId: 'me', selectedOption: 1, answeredAt: now }] }} />,
+  dobro: () => <Game state={base({ status: 'playing', currentPayload: { ...quizPayload, double: true }, startedAt: Date.now() + 3000, endsAt: Date.now() + 23000 })} />,
+  finalerros: () => <FinalScreen state={base({ status: 'finished', currentPayload: { ...quizPayload, stats } })} uid="me" onLeave={() => {}} />,
   stop: () => <Game state={base({ gameType: 'stop', config: stopCfg, status: 'playing', currentPayload: stopPayload, endsAt: now + 50000, durationMs: 90000 })} />,
   voting: () => <Game state={{ ...base({ gameType: 'stop', config: stopCfg, status: 'voting', currentPayload: stopPayload, endsAt: now + 40000, durationMs: 60000 }), stopAnswers,
     stopVotes: [{ id: 'v', round: 1, voterId: 'p2', votes: {}, confirmed: { Animal: true } }],
