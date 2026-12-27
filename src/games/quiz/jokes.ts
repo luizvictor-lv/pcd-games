@@ -2,15 +2,16 @@ import type { Player, QuizPayload, QuizStats } from '@/types'
 
 /**
  * Brincadeiras dos jogos de pergunta. Para mudar ou criar frases, mexa só na lista abaixo.
+ * A turma é adventista: Escola Sabatina e culto no sábado (nada de Escola Dominical ou domingo).
  * A primeira de cada linha sai na 1ª partida da sala; as outras se revezam nas seguintes.
  */
 const TEXTS = {
   miss3: ['Estude mais a Bíblia!', 'A Bíblia tá pegando poeira aí!', 'Hoje tem leitura antes de dormir!'],
-  miss5: ['Precisa de um estudo bíblico!', 'Bora voltar pra Escola Dominical!', 'Abre em Gênesis e vai com calma!'],
+  miss5: ['Precisa de um estudo bíblico!', 'Bora voltar pra Escola Sabatina!', 'Abre em Gênesis e vai com calma!'],
   miss7: ['Vamos estudar a Bíblia, jumenta de Balaão!', 'Até a jumenta de Balaão acertava essa!', 'Foi parar em Társis, igual Jonas queria!'],
   streak3: ['Tá orando em dia!', 'O devocional tá rendendo!', 'Andou lendo escondido!'],
-  streak5: ['Sabedoria de Salomão!', 'Já dá aula na Escola Dominical!', 'Nem Daniel na Babilônia!'],
-  streak7: ['Já pode pregar domingo!', 'Tá com o cajado de Moisés!', 'Subiu o monte e voltou com a resposta!'],
+  streak5: ['Sabedoria de Salomão!', 'Já dá aula na Escola Sabatina!', 'Nem Daniel na Babilônia!'],
+  streak7: ['Já pode pregar no sábado!', 'Tá com o cajado de Moisés!', 'Subiu o monte e voltou com a resposta!'],
   late: ['Dormiu igual Êutico na janela!', 'Ainda tá dando a volta em Jericó!', 'Tá esperando um sinal, igual Gideão!'],
 }
 type Kind = keyof typeof TEXTS
