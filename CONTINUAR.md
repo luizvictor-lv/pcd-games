@@ -52,6 +52,13 @@ Fonte Bricolage Grotesque. Sons por WebAudio (`src/lib/sound.ts`).
 - **Pergunta em dobro:** uma por partida, na segunda metade (`config.doubleRound`), a partir de 4 perguntas.
 - Testes em `tests/corridas.test.ts` e `tests/brincadeiras.test.ts`.
 
+## Quiz da Lição (Escola Sabatina)
+- Jogo separado (`licao`). Perguntas em `src/games/quiz/data/licaoData.ts`, por lição; regras em `licao.ts`. Hoje só a Lição 1 do 1º tri de 2027 tem perguntas.
+- **O anfitrião é o professor.** Ele decide pergunta por pergunta e certifica (`LicaoReview.tsx`). Sem certificar, não começa. A revisão fica no celular dele, então dá para fazer em casa.
+- Mudou o texto de uma pergunta? A chave muda e a certificação cai, de propósito.
+- O professor não pontua (`payload.teacher`) e passa cada pergunta (`HostNextBar`). Sozinho na sala, ele joga para testar.
+- Fonte dos títulos e datas: github.com/Adventech/sabbath-school-lessons (`src/pt/AAAA-TT`). **Não copiar o texto da lição**: direitos da Associação Geral. As perguntas são nossas, feitas dos textos bíblicos.
+
 ## Impostor presencial
 - Temas extras (Harry Potter, Marvel) em `EXTRA_WORDS`, `src/games/impostor/data.ts`. Vêm desmarcados.
 - Escolha "Presencial" nas regras do Impostor (`config.live`). O app só entrega as cartas: sem tempo, votação ou pontos, e rodadas sem limite.

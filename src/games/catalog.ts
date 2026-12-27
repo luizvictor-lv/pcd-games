@@ -20,6 +20,7 @@ const PAIR = { below: 2, text: 'Esse jogo precisa de pelo menos 2 pessoas (dá p
 /** Jogos na ordem em que aparecem na tela inicial. */
 export const GAMES: GameInfo[] = [
   { type: 'quiz', emoji: '📖', color: 'bg-sky', title: 'Quiz Bíblico', text: 'Múltipla escolha. Quem acerta mais rápido leva mais pontos.', minPlayers: 1, fewPlayers: SOLO, layout: 'wide' },
+  { type: 'licao', emoji: '🎓', color: 'bg-sun', title: 'Quiz da Lição', text: 'A lição da Escola Sabatina, com perguntas certificadas pelo professor da classe.', minPlayers: 1, fewPlayers: SOLO, layout: 'wide' },
   { type: 'geral', emoji: '🌎', color: 'bg-mint', title: 'Quiz Geral', text: 'Filmes, esportes, música, Brasil e mais. Não precisa conhecer a Bíblia.', minPlayers: 1, fewPlayers: SOLO, layout: 'wide' },
   { type: 'stop', emoji: '✋', color: 'bg-coral', title: 'Stop', text: 'Sorteia a letra, todo mundo escreve e a turma vota.', minPlayers: 1, fewPlayers: SOLO, layout: 'narrow' },
   { type: 'tecla', emoji: '⚡', color: 'bg-coral', title: 'Stop Relâmpago', text: 'Um tema por rodada. Na sua vez, escolha uma letra livre e diga uma palavra em 10s. Quem travar sai.', minPlayers: 1, fewPlayers: PAIR, layout: 'narrow' },

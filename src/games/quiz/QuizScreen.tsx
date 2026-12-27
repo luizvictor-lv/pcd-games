@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { HostNextBar } from '@/components/game/HostNextBar'
 import { ReadyBar } from '@/components/game/ReadyBar'
 import { RoundHeader } from '@/components/game/RoundHeader'
 import { RoundTimer } from '@/components/game/RoundTimer'
@@ -27,6 +28,8 @@ import type { QuizPayload } from '@/types'
 export function QuizScreen({ state, uid }: GameScreenProps) {
   const room = state.room!
   const payload = room.currentPayload as QuizPayload
+  const teaching = !!payload.teacher && payload.teacher === uid
+  const playing = state.players.filter((p) => p.id !== payload.teacher)
   const now = useNow()
   const [picked, setPicked] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -36,16 +39,16 @@ export function QuizScreen({ state, uid }: GameScreenProps) {
   const result = payload.results?.[uid]
   const waitLeft = leadSeconds(room, now)
   const timeUp = room.endsAt != null && now >= room.endsAt
-  const locked = chosen != null || reveal || timeUp || waitLeft > 0
-  useCountdownTicks(room.endsAt, now, room.status === 'playing' && chosen == null)
+  const locked = teaching || chosen != null || reveal || timeUp || waitLeft > 0
+  useCountdownTicks(room.endsAt, now, room.status === 'playing' && chosen == null && !teaching)
 
   // Som de acerto/erro quando a resposta é revelada
   const right = !!result?.ok
   useEffect(() => {
-    if (!reveal) return
+    if (!reveal || teaching) return
     if (right) sfx.correct()
     else sfx.wrong()
-  }, [reveal, right])
+  }, [reveal, right, teaching])
 
   async function answer(i: number) {
     if (locked) return
@@ -69,7 +72,17 @@ export function QuizScreen({ state, uid }: GameScreenProps) {
         <RoundHeader room={room} label={VARIANTS[payload.variant ?? 'quiz'].label} />
         {payload.double && <DoubleBanner fresh={waitLeft > 0} compact={reveal} />}
         {/* No topo, para o botão "Pronto" nunca cobrir o resultado */}
-        {reveal && (
+        {reveal && teaching && (
+          <div role="status" className="card animate-pop px-4 py-3 text-center">
+            <p className="text-lg font-extrabold">
+              {Object.values(payload.results ?? {}).filter((r) => r.ok).length} de {playing.length} acertaram
+            </p>
+            <p className="font-semibold text-soft">
+              Resposta certa: <strong className="text-ink">{payload.options[payload.correct ?? -1]}</strong>
+            </p>
+          </div>
+        )}
+        {reveal && !teaching && (
           <AnswerResult
             answered={chosen != null}
             result={result}
@@ -79,7 +92,7 @@ export function QuizScreen({ state, uid }: GameScreenProps) {
         {reveal && <JokeList jokes={jokesNow(payload, state.players, uid, room.game, room.currentRound)} uid={uid} />}
         {!reveal && <RoundTimer room={room} now={now} waitLeft={waitLeft} />}
         <QuestionCard payload={payload} reveal={reveal}>
-          {reveal && <ReportQuestion room={room} uid={uid} onError={setError} />}
+          {reveal && payload.variant !== 'licao' && <ReportQuestion room={room} uid={uid} onError={setError} />}
         </QuestionCard>
 
         <div
@@ -102,10 +115,11 @@ export function QuizScreen({ state, uid }: GameScreenProps) {
         <ErrorBanner message={error} onClose={() => setError(null)} />
         {!reveal && (
           <p className="text-center font-semibold text-paper/85">
+            {teaching && 'Você conduz: a classe está respondendo. '}
             {chosen != null && 'Resposta enviada. '}
             {/* Só o anfitrião recebe as respostas de todos (economia de leituras) */}
             {state.isHost
-              ? `${state.quizAnswers.length} de ${state.players.length} já responderam`
+              ? `${state.quizAnswers.length} de ${playing.length} já responderam`
               : chosen != null && 'Esperando os outros…'}
           </p>
         )}
@@ -114,8 +128,8 @@ export function QuizScreen({ state, uid }: GameScreenProps) {
       {reveal && (
         // "contents" no celular: o botão "Pronto" fica preso embaixo da tela inteira, não só desta coluna
         <div className="contents lg:sticky lg:top-4 lg:flex lg:flex-col lg:gap-4">
-          <ScoreCard state={state} uid={uid} deltas={deltas} limit={8} />
-          <ReadyBar state={state} uid={uid} />
+          <ScoreCard state={{ ...state, players: playing }} uid={uid} deltas={deltas} limit={8} />
+          {payload.variant === 'licao' ? <HostNextBar state={state} /> : <ReadyBar state={state} uid={uid} />}
         </div>
       )}
     </div>

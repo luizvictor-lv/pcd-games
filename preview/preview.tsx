@@ -10,13 +10,14 @@ import { GamePickerSheet } from '@/components/room/GamePickerSheet'
 import { PlayersSheet } from '@/components/room/PlayersSheet'
 import { LeaveSheet } from '@/components/room/LeaveSheet'
 import { encodePoint } from '@/games/desenho/strokes'
+import { LESSONS, questionKey } from '@/games/quiz/data/licaoData'
 import { RULES } from '@/games/rules'
 import { VIEWS } from '@/games/views'
 import type { RoomState } from '@/hooks/useRoomState'
 import { FinalScreen } from '@/screens/FinalScreen'
 import { Home } from '@/screens/Home'
 import { Lobby } from '@/screens/Lobby'
-import type { DesenhoPayload, GameType, Room } from '@/types'
+import type { DesenhoPayload, GameType, LicaoConfig, Room } from '@/types'
 
 const now = Date.now()
 const players = [
@@ -36,6 +37,8 @@ const base = (r: Partial<Room>): RoomState => ({
 const quizPayload = { kind: 'quiz' as const, questionId: 'q33', question: 'Quem Jesus ressuscitou em Betânia depois de quatro dias?', options: ['Jairo', 'Lázaro', 'Eutico', 'Estêvão'], reformulated: true, reference: 'João 11' }
 const st = (hits: number, misses: number, late: number, streak: number, best: number, ms: number, rushed: number) => ({ hits, misses, late, streak, best, ms, rushed })
 const stats = { me: st(7, 3, 0, 3, 4, 52000, 1), p2: st(5, 5, 0, 0, 2, 31000, 1), p3: st(2, 8, 0, 0, 1, 48000, 4), p4: st(3, 3, 4, 0, 2, 60000, 0), p5: st(4, 5, 1, 0, 2, 70000, 1) }
+const licaoKeys = LESSONS[0].questions.map(questionKey)
+const licaoPayload = { kind: 'quiz' as const, variant: 'licao' as const, questionId: '', question: 'Em Daniel 8, que reino o bode representa?', options: ['Egito', 'Grécia', 'Roma', 'Babilônia'], reformulated: false, reference: 'Daniel 8:21', explain: 'Gabriel explicou a visão a Daniel. O grande chifre do bode era o primeiro rei daquele reino.', correct: 1, teacher: 'me', results: { p2: { ok: true, points: 870 }, p3: { ok: true, points: 640 }, p4: { ok: false, points: 0 } }, events: {}, stats: {} }
 const stopAnswers = [
   { id: '1', round: 1, playerId: 'me', answers: { Nome: 'Marcos', 'Cidade/Estado/País': 'Maceió', Animal: 'Macaco', 'Fruta/Verdura/Legume': 'Manga' } },
   { id: '2', round: 1, playerId: 'p2', answers: { Nome: 'Mariana', 'Cidade/Estado/País': 'Manaus', Animal: 'Macaco', 'Fruta/Verdura/Legume': 'Melão' } },
@@ -62,9 +65,9 @@ const Live = () => {
   const [state] = useState(() => dz({ ...dzAct, performerId: 'p2', mode: 'desenho' }))
   return <Game state={{ ...state, moves: [{ id: 'd', playerId: 'p2', data: { strokes: SUN.slice(0, n) } }] }} />
 }
-const Game = ({ state }: { state: RoomState }) => {
+const Game = ({ state, uid = 'me' }: { state: RoomState; uid?: string }) => {
   const { Screen } = VIEWS[state.room!.gameType]
-  return <Screen state={state} uid="me" />
+  return <Screen state={state} uid={uid} />
 }
 
 const screens: Record<string, () => JSX.Element> = {
@@ -91,6 +94,9 @@ const screens: Record<string, () => JSX.Element> = {
   tecla: () => <Game state={base({ gameType: 'tecla', config: RULES.tecla.defaultConfig(), status: 'playing', currentPayload: teclaPayload })} />,
   teclaresult: () => <Game state={base({ gameType: 'tecla', config: RULES.tecla.defaultConfig(), status: 'reveal', currentPayload: { ...teclaPayload, winners: ['me'], reason: 'last' } })} />,
   impostor: () => <Game state={{ ...base({ gameType: 'impostor', config: RULES.impostor.defaultConfig(), status: 'playing', currentPayload: { kind: 'impostor', category: 'Lugar' } }), myCard: { gr: '1:3', role: 'player', category: 'Lugar', word: 'Jericó' } }} />,
+  licaocert: () => <Lobby state={base({ gameType: 'licao', game: 0, config: { ...RULES.licao.defaultConfig(), approved: licaoKeys.slice(0, 14), rejected: licaoKeys.slice(14), certified: true } as LicaoConfig })} uid="me" onPlayers={() => {}} />,
+  licaoprof: () => <Game state={{ ...base({ gameType: 'licao', status: 'reveal', currentPayload: licaoPayload }) }} />,
+  licaoaluno: () => <Game uid="p2" state={{ ...base({ gameType: 'licao', status: 'reveal', currentPayload: licaoPayload }), isHost: false, quizAnswers: [{ id: 'x', round: 3, playerId: 'p2', selectedOption: 1, answeredAt: now }] }} />,
   impostorlive: () => <Game state={{ ...base({ gameType: 'impostor', config: { ...RULES.impostor.defaultConfig(), live: true }, status: 'playing', currentPayload: { kind: 'impostor', category: 'Personagem', players: ['me', 'p2', 'p3', 'p4', 'p5'], live: true, starter: 'p3' } }), myCard: { gr: '1:3', role: new URLSearchParams(location.search).has('imp') ? 'impostor' : 'player', category: 'Personagem', word: 'Zaqueu' }, moves: [{ id: 'a', playerId: 'p2', data: { seen: true } }] }} />,
   impostorlivefim: () => <Game state={base({ gameType: 'impostor', config: { ...RULES.impostor.defaultConfig(), live: true }, status: 'reveal', currentPayload: { kind: 'impostor', category: 'Personagem', word: 'Zaqueu', impostorId: 'p3', left: false, players: ['me', 'p2', 'p3', 'p4', 'p5'], live: true, starter: 'p3' } })} />,
   impostorvote: () => <Game state={{ ...base({ gameType: 'impostor', config: RULES.impostor.defaultConfig(), status: 'voting', currentPayload: { kind: 'impostor', category: 'Lugar' } }), moves: [{ id: 'a', playerId: 'p2', data: { clue: 'muralha' } }] }} />,

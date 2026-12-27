@@ -1,13 +1,7 @@
 import { collection, doc, getDocs, query, serverTimestamp, setDoc, where } from 'firebase/firestore'
 import { getDb } from '@/lib/firebase'
-import { normalize } from '@/lib/text'
+import { normalize, textHash } from '@/lib/text'
 import type { GameType, QuizPayload, Room } from '@/types'
-
-function textHash(t: string): string {
-  let h = 5381
-  for (const c of t) h = ((h << 5) + h + c.charCodeAt(0)) | 0
-  return (h >>> 0).toString(36)
-}
 
 /** Quantas pessoas precisam marcar o erro para a pergunta sair do jogo. */
 export const FLAGS_TO_REMOVE = 2

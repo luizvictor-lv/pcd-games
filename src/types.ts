@@ -1,7 +1,7 @@
-export type GameType = 'quiz' | 'geral' | 'stop' | 'verdade' | 'versiculo' | 'impostor' | 'quemsou' | 'tecla' | 'desenho'
+export type GameType = 'quiz' | 'geral' | 'licao' | 'stop' | 'verdade' | 'versiculo' | 'impostor' | 'quemsou' | 'tecla' | 'desenho'
 
 /** Jogos que usam o motor do quiz (pergunta + alternativas). */
-export const QUIZ_LIKE: GameType[] = ['quiz', 'geral', 'verdade', 'versiculo']
+export const QUIZ_LIKE: GameType[] = ['quiz', 'geral', 'licao', 'verdade', 'versiculo']
 export const isQuizLike = (t: GameType) => QUIZ_LIKE.includes(t)
 export type RoomStatus = 'lobby' | 'playing' | 'stopping' | 'voting' | 'reveal' | 'finished'
 
@@ -16,6 +16,15 @@ export interface QuizConfig {
   used?: string[] // perguntas que já saíram nesta sala (para não repetir)
   deck?: string[] // ids das perguntas embaralhadas (definido ao iniciar)
   doubleRound?: number // pergunta que vale o dobro (definido ao iniciar; 0 = nenhuma)
+}
+
+/** Quiz da Lição: as listas guardam a chave da pergunta (id + resumo do texto). */
+export interface LicaoConfig extends QuizConfig {
+  lesson: string
+  approved: string[]
+  rejected: string[]
+  certified: boolean
+  jokes: boolean // brincadeiras com quem erra
 }
 
 export interface StopConfig {
@@ -114,7 +123,7 @@ export interface QuizStats {
 
 export interface QuizPayload {
   kind: 'quiz'
-  variant?: 'quiz' | 'geral' | 'verdade' | 'versiculo'
+  variant?: 'quiz' | 'geral' | 'licao' | 'verdade' | 'versiculo'
   explain?: string // explicação mostrada na revelação (Verdade ou Mentira)
   questionId: string
   question: string
@@ -125,6 +134,8 @@ export interface QuizPayload {
   correct?: number
   results?: Record<string, { ok: boolean; points: number }> // por jogador
   double?: boolean // esta pergunta vale o dobro
+  teacher?: string // Quiz da Lição: quem conduz e não responde ('' = ninguém)
+  quiet?: boolean // sem brincadeiras com quem erra
   events?: Record<string, QuizEvent> // o que cada um fez nesta pergunta
   stats?: Record<string, QuizStats> // números de cada um na partida até aqui
 }

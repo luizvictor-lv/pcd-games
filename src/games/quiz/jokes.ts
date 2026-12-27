@@ -76,7 +76,7 @@ export function jokesNow(p: QuizPayload, players: Player[], uid: string, game: n
   for (const player of players) {
     const kind = kindNow(p, player.id)
     const texts = kind && textsOf(p, kind)
-    if (!kind || !texts) continue
+    if (!kind || !texts || (p.quiet && !kind.startsWith('streak'))) continue
     const s = p.stats![player.id]
     const count = kind === 'late' ? 0 : kind.startsWith('miss') ? s.misses : s.streak
     const key = `${kind}:${count}`
@@ -95,7 +95,7 @@ export function jokesNow(p: QuizPayload, players: Player[], uid: string, game: n
 
 /** "Dever de casa" do fim da partida: quem errou 3 ou mais nos jogos da Bíblia. */
 export function homework(p: QuizPayload, players: Player[], game: number): Joke[] {
-  if (p.variant === 'geral') return []
+  if (p.variant === 'geral' || p.quiet) return []
   return (['miss7', 'miss5', 'miss3'] as const).flatMap((kind) => {
     const people = players
       .map((player) => ({ player, n: p.stats?.[player.id]?.misses ?? 0 }))

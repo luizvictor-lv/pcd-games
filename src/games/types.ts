@@ -22,6 +22,8 @@ export interface EngineContext {
 /** Regras de um jogo, sem nada de tela. Registradas em src/games/rules.ts. */
 export interface GameRules {
   defaultConfig: () => Room['config']
+  /** Motivo para ainda não poder começar (mostrado no lobby). */
+  blocked?: (room: Room) => string | undefined
   /** Ajusta a configuração ao começar a partida (sorteios, baralho…). */
   prepare?: (room: Room) => Promise<Room['config']>
   /** Adianta trabalho no lobby (ex.: pedir perguntas). */

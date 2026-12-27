@@ -5,6 +5,7 @@ import { ImpostorSettings } from '@/games/impostor/ImpostorSettings'
 import { QuemSouScreen } from '@/games/quemsou/QuemSouScreen'
 import { QuemSouSettings } from '@/games/quemsou/QuemSouSettings'
 import { GeralSettings } from '@/games/quiz/GeralSettings'
+import { LicaoSettings } from '@/games/quiz/LicaoSettings'
 import { VerdadeSettings, VersiculoSettings } from '@/games/quiz/QuickSettings'
 import { QuizScreen } from '@/games/quiz/QuizScreen'
 import { QuizSettings } from '@/games/quiz/QuizSettings'
@@ -19,6 +20,7 @@ import type { GameType } from '@/types'
 export const VIEWS: Record<GameType, GameViews> = {
   quiz: { Screen: QuizScreen, Settings: QuizSettings },
   geral: { Screen: QuizScreen, Settings: GeralSettings },
+  licao: { Screen: QuizScreen, Settings: LicaoSettings },
   verdade: { Screen: QuizScreen, Settings: VerdadeSettings },
   versiculo: { Screen: QuizScreen, Settings: VersiculoSettings },
   stop: { Screen: StopScreen, Settings: StopSettings },

@@ -18,11 +18,14 @@ const PODIUM_MS = 1300 // o vencedor aparece depois do pódio
 
 export function FinalScreen({ state, uid, onLeave }: { state: RoomState; uid: string; onLeave: () => void }) {
   const room = state.room!
+  // Quiz da Lição: o professor conduz e não entra no pódio
+  const teacher = room.currentPayload?.kind === 'quiz' ? room.currentPayload.teacher : undefined
+  const playing = state.players.filter((p) => p.id !== teacher)
   const [busy, setBusy] = useState<GameType | null>(null)
   const [picking, setPicking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [celebrate, setCelebrate] = useState(false)
-  const ranked = [...state.players].sort((a, b) => b.score - a.score || a.joinedAt - b.joinedAt)
+  const ranked = [...playing].sort((a, b) => b.score - a.score || a.joinedAt - b.joinedAt)
   // Partida sem pontos (ex.: Impostor presencial) não tem vencedor
   const winner = ranked[0]?.score > 0 ? ranked[0] : undefined
 
@@ -59,7 +62,7 @@ export function FinalScreen({ state, uid, onLeave }: { state: RoomState; uid: st
       </div>
 
       <div className="flex flex-col gap-5 lg:pt-4">
-        {winner && ranked.length > 3 && <ScoreCard state={state} uid={uid} title="Esta partida" />}
+        {winner && ranked.length > 3 && <ScoreCard state={{ ...state, players: playing }} uid={uid} title="Esta partida" />}
 
         {room.currentPayload?.kind === 'quiz' && (
           <>

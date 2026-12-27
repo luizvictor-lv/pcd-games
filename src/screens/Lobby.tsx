@@ -69,6 +69,7 @@ export function Lobby({ state, uid, onPlayers }: { state: RoomState; uid: string
   }
 
   const count = state.players.length
+  const blocked = RULES[room.gameType].blocked?.(room)
   return (
     <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
       <div className="flex flex-col gap-5">
@@ -84,10 +85,11 @@ export function Lobby({ state, uid, onPlayers }: { state: RoomState; uid: string
         <ErrorBanner message={error} onClose={() => setError(null)} />
         {state.isHost ? (
           <div className="flex flex-col gap-2">
-            <Button onClick={start} loading={busy} disabled={count < info.minPlayers} className="text-lg">
+            <Button onClick={start} loading={busy} disabled={count < info.minPlayers || !!blocked} className="text-lg">
               {busy ? 'Preparando a partida…' : 'Começar partida'}
             </Button>
-            {count < info.fewPlayers.below && (
+            {blocked && <p className="text-center text-sm font-medium text-paper/80">{blocked}</p>}
+            {!blocked && count < info.fewPlayers.below && (
               <p className="text-center text-sm font-medium text-paper/80">{info.fewPlayers.text}</p>
             )}
           </div>

@@ -4,16 +4,18 @@ import { QUESTIONS_BY_ID, QUIZ_QUESTIONS } from '@/games/quiz/data/quizQuestions
 import { TF_BY_ID, TF_STATEMENTS } from '@/games/quiz/data/verdadeData'
 import { VERSES, VERSES_BY_ID } from '@/games/quiz/data/versiculoData'
 import { loadBank } from '@/games/quiz/deck'
+import { lessonQuestion } from '@/games/quiz/licao'
 import { addTurns, type Turn } from '@/games/quiz/stats'
 import { serverNow } from '@/lib/clock'
 import { getDb } from '@/lib/firebase'
 import { shuffle } from '@/lib/random'
 import { reformulateQuiz } from '@/services/aiService'
 import { closeRound } from '@/services/closeRound'
+import { fetchOnlinePlayers } from '@/services/players'
 import { onlinePlayers } from '@/services/presence'
 import { ms, roomRef, roundKey } from '@/services/refs'
 import { timingWithLead } from '@/services/timing'
-import type { Player, QuizConfig, QuizPayload, Room } from '@/types'
+import type { LicaoConfig, Player, QuizConfig, QuizPayload, Room } from '@/types'
 
 export function defaultQuizConfig(): QuizConfig {
   return { rounds: 10, seconds: 20, useAI: true, level: 'misto' }
@@ -59,6 +61,14 @@ export async function startQuizRound(room: Room, round: number) {
     correct = order.indexOf(0)
     question = aiQ ? aiQ.question : q.question
     explain = aiQ ? aiQ.reference ?? '' : q.note
+  } else if (type === 'licao') {
+    const q = lessonQuestion(qid) // só o que o professor aprovou; nunca sorteia outra
+    const order = shuffle(q.options.map((_, i) => i))
+    options = order.map((i) => q.options[i])
+    correct = order.indexOf(0)
+    question = q.question
+    reference = q.reference ?? ''
+    explain = q.explain
   } else if (type === 'versiculo') {
     const v = VERSES_BY_ID.get(qid) ?? VERSES[Math.floor(Math.random() * VERSES.length)]
     const all = [v.end, ...v.wrong]
@@ -85,9 +95,11 @@ export async function startQuizRound(room: Room, round: number) {
   }
 
   const prev = round > 1 && room.currentPayload?.kind === 'quiz' ? room.currentPayload : null
+  // O professor já viu as respostas: conduz, mas não joga. Sozinho na sala, joga para testar.
+  const teacher = type === 'licao' ? prev?.teacher ?? ((await fetchOnlinePlayers(room.code)).length > 1 ? room.hostUid : '') : ''
   const payload: QuizPayload = {
     kind: 'quiz',
-    variant: type === 'geral' || type === 'verdade' || type === 'versiculo' ? type : 'quiz',
+    variant: type as QuizPayload['variant'],
     questionId: qid,
     question,
     options,
@@ -95,6 +107,7 @@ export async function startQuizRound(room: Room, round: number) {
     reference,
     double: config.doubleRound === round,
     stats: prev?.stats ?? {},
+    ...(type === 'licao' ? { teacher, quiet: !(config as LicaoConfig).jokes } : {}),
   }
   const gr = `${room.game}:${round}`
   const batch = writeBatch(getDb())
@@ -136,7 +149,7 @@ export async function revealQuiz(room: Room, players: Player[]) {
   })
   // Quem estava na sala desde o começo da pergunta e não respondeu
   for (const x of onlinePlayers(players)) {
-    if (!results[x.id] && x.joinedAt < start) turns.push({ id: x.id, event: 'late', ms: total })
+    if (!results[x.id] && x.joinedAt < start && x.id !== p.teacher) turns.push({ id: x.id, event: 'late', ms: total })
   }
   const known = correct !== undefined ? turns : []
   await closeRound(room, players, new Map(Object.entries(results).map(([id, r]) => [id, r.points])), {
