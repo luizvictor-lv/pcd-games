@@ -2,7 +2,8 @@ import { collection, doc, getDoc, getDocs, query, serverTimestamp, updateDoc, wh
 import { IMPOSTOR_WORDS } from '@/games/impostor/data'
 import { getDb } from '@/lib/firebase'
 import { closeRound } from '@/services/closeRound'
-import { fetchOnlinePlayers } from '@/services/players'
+import { currentPlayers } from '@/services/players'
+import { onlinePlayers } from '@/services/presence'
 import { roomRef, roundKey } from '@/services/refs'
 import { timing } from '@/services/timing'
 import type { CardDoc, ImpostorConfig, ImpostorPayload, Player, Room } from '@/types'
@@ -14,7 +15,13 @@ export function defaultImpostorConfig(): ImpostorConfig {
 // ----- Impostor -----
 export async function startImpostorRound(room: Room, round: number) {
   const config = room.config as ImpostorConfig
-  const players = await fetchOnlinePlayers(room.code)
+  const live = !!config.live
+  const all = await currentPlayers(room.code)
+  const online = onlinePlayers(all)
+  // Presencial: celular apagado no bolso também recebe carta; mas o impostor sai de quem está com a tela ligada
+  const players = live ? all : online
+  const candidates = live && online.length < 3 ? all : online
+  const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]
   const cats = config.categories.length ? config.categories : Object.keys(IMPOSTOR_WORDS)
   const category = cats[Math.floor(Math.random() * cats.length)]
   const usedKey = 'pcd.impostor.seen'
@@ -32,7 +39,7 @@ export async function startImpostorRound(room: Room, round: number) {
   } catch {
     /* ignora */
   }
-  const impostor = players[Math.floor(Math.random() * players.length)]
+  const impostor = pick(candidates)
   if (!impostor) throw new Error('Ninguém na sala para sortear')
   const gr = `${room.game}:${round}`
   const db = getDb()
@@ -42,12 +49,17 @@ export async function startImpostorRound(room: Room, round: number) {
     batch.set(doc(db, 'rooms', room.code, 'cards', p.id), card)
   }
   batch.set(doc(db, 'rooms', room.code, 'secrets', gr), { impostorId: impostor.id, word })
-  const payload: ImpostorPayload = { kind: 'impostor', category, players: players.map((p) => p.id) }
+  const payload: ImpostorPayload = {
+    kind: 'impostor',
+    category,
+    players: players.map((p) => p.id),
+    ...(live ? { live, starter: pick(candidates).id } : {}),
+  }
   batch.update(roomRef(room.code), {
     status: 'playing',
     currentRound: round,
     currentPayload: payload,
-    ...timing(config.clueSeconds),
+    ...(live ? { startedAt: serverTimestamp(), endsAt: null, durationMs: 0 } : timing(config.clueSeconds)),
     updatedAt: serverTimestamp(),
   })
   await batch.commit()
@@ -77,6 +89,7 @@ export async function impostorFinalize(room: Room, players: Player[]) {
   ])
   const impostorId = sec.data()?.impostorId as string
   const word = sec.data()?.word as string
+  const { live } = room.currentPayload as ImpostorPayload
   const left = !players.some((p) => p.id === impostorId)
   const tally = new Map<string, number>()
   const votes = new Map<string, string>()
@@ -93,7 +106,7 @@ export async function impostorFinalize(room: Room, players: Player[]) {
   const caught = !left && !!top && !tie && top[0] === impostorId
 
   const points = new Map<string, number>()
-  for (const p of players) {
+  for (const p of live ? [] : players) {
     let pts = 0
     if (left) pts = 0
     else if (p.id === impostorId) pts = caught ? 0 : 300
@@ -103,7 +116,7 @@ export async function impostorFinalize(room: Room, players: Player[]) {
   await closeRound(room, players, points, {
     'currentPayload.word': word,
     'currentPayload.impostorId': impostorId,
-    'currentPayload.caught': caught,
+    ...(live ? {} : { 'currentPayload.caught': caught }),
     'currentPayload.left': left,
   })
 }

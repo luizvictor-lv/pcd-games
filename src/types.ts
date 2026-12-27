@@ -29,6 +29,7 @@ export interface StopConfig {
 
 export interface ImpostorConfig {
   rounds: number
+  live?: boolean // presencial: o app só entrega as cartas
   clueSeconds: number
   voteSeconds: number
   categories: string[]
@@ -141,6 +142,8 @@ export interface ImpostorPayload {
   kind: 'impostor'
   category: string
   players?: string[] // quem recebeu carta nesta rodada
+  live?: boolean // rodada presencial: sem tempo, votação nem pontos
+  starter?: string // quem dá a primeira dica (presencial)
   // revelação
   word?: string
   impostorId?: string

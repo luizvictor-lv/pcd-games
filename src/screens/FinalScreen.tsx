@@ -23,15 +23,18 @@ export function FinalScreen({ state, uid, onLeave }: { state: RoomState; uid: st
   const [error, setError] = useState<string | null>(null)
   const [celebrate, setCelebrate] = useState(false)
   const ranked = [...state.players].sort((a, b) => b.score - a.score || a.joinedAt - b.joinedAt)
-  const winner = ranked[0]
+  // Partida sem pontos (ex.: Impostor presencial) não tem vencedor
+  const winner = ranked[0]?.score > 0 ? ranked[0] : undefined
+
+  const hasWinner = !!winner
 
   useEffect(() => {
     const t = setTimeout(() => {
       setCelebrate(true)
-      sfx.win()
+      if (hasWinner) sfx.win()
     }, PODIUM_MS)
     return () => clearTimeout(t)
-  }, [])
+  }, [hasWinner])
 
   async function next(type: GameType) {
     setBusy(type)
@@ -47,16 +50,16 @@ export function FinalScreen({ state, uid, onLeave }: { state: RoomState; uid: st
 
   return (
     <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-10">
-      {celebrate && <Confetti />}
+      {celebrate && winner && <Confetti />}
       <div className="flex flex-col gap-5">
         <h2 className="pt-2 text-center text-3xl font-extrabold md:text-4xl">
           {celebrate && winner ? (winner.id === uid ? 'Você venceu! 🎉' : `${winner.nickname} venceu!`) : 'Fim de jogo!'}
         </h2>
-        <Podium ranked={ranked} uid={uid} />
+        {winner && <Podium ranked={ranked} uid={uid} />}
       </div>
 
       <div className="flex flex-col gap-5 lg:pt-4">
-        {ranked.length > 3 && <ScoreCard state={state} uid={uid} title="Esta partida" />}
+        {winner && ranked.length > 3 && <ScoreCard state={state} uid={uid} title="Esta partida" />}
 
         {room.currentPayload?.kind === 'quiz' && (
           <>

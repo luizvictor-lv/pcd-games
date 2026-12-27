@@ -41,6 +41,7 @@ export function useHostEngine(state: RoomState) {
       const active = onlinePlayers(players, now)
 
       if (room.status === 'reveal') {
+        if (RULES[room.gameType].manualNext?.(room)) return
         const allReady = active.length > 0 && active.every((p) => p.readyFor === gr)
         if (since(`reveal:${gr}`) >= READY_TIMEOUT_MS || allReady) run(`next:${gr}`, () => startNextRound(room))
         return

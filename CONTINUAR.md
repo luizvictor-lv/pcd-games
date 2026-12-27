@@ -52,6 +52,11 @@ Fonte Bricolage Grotesque. Sons por WebAudio (`src/lib/sound.ts`).
 - **Pergunta em dobro:** uma por partida, na segunda metade (`config.doubleRound`), a partir de 4 perguntas.
 - Testes em `tests/corridas.test.ts` e `tests/brincadeiras.test.ts`.
 
+## Impostor presencial
+- Escolha "Presencial" nas regras do Impostor (`config.live`). O app só entrega as cartas: sem tempo, votação ou pontos, e rodadas sem limite.
+- Tela em `LiveScreen.tsx` e `LiveCard.tsx`. A carta tem a mesma cor e o mesmo som para todos, para não entregar o impostor de longe.
+- O anfitrião revela e começa a próxima (`manualNext` em `src/games/types.ts`).
+
 ## Conforto dos jogadores
 - **Tela sempre acesa** na sala (`src/hooks/useWakeLock.ts`), para o celular do anfitrião não apagar e travar a partida.
 - **Voltar por outro aparelho/navegador:** quem entra com o mesmo apelido de alguém sem sinal há 90 s (`RECLAIM_AFTER_MS`) ocupa o lugar; o anfitrião junta os pontos e apaga o lugar antigo (`mergeReturningSeats` + `src/hooks/useSeatMerge.ts`). Não precisa mudar as regras do Firestore.

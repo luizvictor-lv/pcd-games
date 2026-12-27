@@ -5,6 +5,7 @@ import { RoundTimer } from '@/components/game/RoundTimer'
 import { ScoreCard } from '@/components/game/ScoreCard'
 import { Card, ErrorBanner } from '@/components/ui'
 import { CluePhase } from '@/games/impostor/CluePhase'
+import { LiveScreen } from '@/games/impostor/LiveScreen'
 import { RevealImpostor } from '@/games/impostor/RevealImpostor'
 import { SecretCard } from '@/games/impostor/SecretCard'
 import { VotePhase } from '@/games/impostor/VotePhase'
@@ -13,7 +14,13 @@ import { useCountdownTicks } from '@/hooks/useCountdownTicks'
 import { useNow } from '@/hooks/useNow'
 import type { ImpostorPayload } from '@/types'
 
-export function ImpostorScreen({ state, uid }: GameScreenProps) {
+export function ImpostorScreen(props: GameScreenProps) {
+  const { live } = props.state.room!.currentPayload as ImpostorPayload
+  return live ? <LiveScreen {...props} /> : <RemoteScreen {...props} />
+}
+
+/** À distância: dicas digitadas, votação no app e pontos. */
+function RemoteScreen({ state, uid }: GameScreenProps) {
   const room = state.room!
   const payload = room.currentPayload as ImpostorPayload
   const now = useNow()

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PeopleDots } from '@/components/game/PeopleDots'
 import { Button, StickyBottom, TextLink } from '@/components/ui'
 import { useNow } from '@/hooks/useNow'
 import type { RoomState } from '@/hooks/useRoomState'
@@ -47,17 +48,7 @@ export function ReadyBar({ state, uid }: { state: RoomState; uid: string }) {
       <Button onClick={imReady} className={meReady ? '!bg-mint' : 'animate-ready'}>
         {meReady ? `Pronto ✓  (${ready.length} de ${active.length})` : isLast ? 'Estou pronto para o resultado' : 'Estou pronto'}
       </Button>
-      <div className="flex justify-center gap-1.5" aria-label={`${ready.length} de ${active.length} prontos`}>
-        {active.map((p) => (
-          <span
-            key={p.id}
-            title={p.nickname}
-            className={`flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink text-base transition ${p.readyFor === gr ? 'bg-mint' : 'bg-paper/40 grayscale'}`}
-          >
-            {p.avatar ?? '🙂'}
-          </span>
-        ))}
-      </div>
+      <PeopleDots players={active} done={(p) => p.readyFor === gr} label={`${ready.length} de ${active.length} prontos`} />
       {state.isHost && ready.length < active.length && (
         <TextLink onClick={forceNext} disabled={forcing}>
           Não esperar os outros

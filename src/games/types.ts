@@ -27,6 +27,8 @@ export interface GameRules {
   /** Adianta trabalho no lobby (ex.: pedir perguntas). */
   prefetch?: (room: Room) => void
   startRound: (room: Room, round: number) => Promise<void>
+  /** A próxima rodada só começa quando o anfitrião manda (sem "Estou pronto" nem espera automática). */
+  manualNext?: (room: Room) => boolean
   /** Decide, no celular do anfitrião, quando a rodada muda de fase. */
   tick: (ctx: EngineContext) => void
 }
