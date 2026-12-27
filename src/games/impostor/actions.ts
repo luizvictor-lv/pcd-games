@@ -1,5 +1,5 @@
 import { collection, doc, getDoc, getDocs, query, serverTimestamp, updateDoc, where, writeBatch } from 'firebase/firestore'
-import { IMPOSTOR_WORDS } from '@/games/impostor/data'
+import { BIBLE_CATEGORIES, IMPOSTOR_WORDS, pickWord } from '@/games/impostor/data'
 import { getDb } from '@/lib/firebase'
 import { closeRound } from '@/services/closeRound'
 import { currentPlayers } from '@/services/players'
@@ -9,7 +9,7 @@ import { timing } from '@/services/timing'
 import type { CardDoc, ImpostorConfig, ImpostorPayload, Player, Room } from '@/types'
 
 export function defaultImpostorConfig(): ImpostorConfig {
-  return { rounds: 5, clueSeconds: 60, voteSeconds: 45, categories: Object.keys(IMPOSTOR_WORDS) }
+  return { rounds: 5, clueSeconds: 60, voteSeconds: 45, categories: BIBLE_CATEGORIES }
 }
 
 // ----- Impostor -----
@@ -22,7 +22,8 @@ export async function startImpostorRound(room: Room, round: number) {
   const players = live ? all : online
   const candidates = live && online.length < 3 ? all : online
   const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]
-  const cats = config.categories.length ? config.categories : Object.keys(IMPOSTOR_WORDS)
+  const chosen = config.categories.filter((c) => IMPOSTOR_WORDS[c])
+  const cats = chosen.length ? chosen : BIBLE_CATEGORIES
   const category = cats[Math.floor(Math.random() * cats.length)]
   const usedKey = 'pcd.impostor.seen'
   let seen: string[] = []
@@ -31,11 +32,9 @@ export async function startImpostorRound(room: Room, round: number) {
   } catch {
     /* ignora */
   }
-  const options = IMPOSTOR_WORDS[category].filter((w) => !seen.includes(w))
-  const list = options.length ? options : IMPOSTOR_WORDS[category]
-  const word = list[Math.floor(Math.random() * list.length)]
+  const word = pickWord(category, seen)
   try {
-    localStorage.setItem(usedKey, JSON.stringify([...seen, word].slice(-60)))
+    localStorage.setItem(usedKey, JSON.stringify([...seen, word].slice(-120)))
   } catch {
     /* ignora */
   }

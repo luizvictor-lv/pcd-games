@@ -1,6 +1,6 @@
 import { SettingsCard } from '@/components/game/SettingsCard'
 import { ChipPicker, Stepper } from '@/components/ui'
-import { IMPOSTOR_WORDS } from '@/games/impostor/data'
+import { BIBLE_CATEGORIES, EXTRA_CATEGORIES } from '@/games/impostor/data'
 import type { GameSettingsProps } from '@/games/types'
 import type { ImpostorConfig } from '@/types'
 
@@ -72,7 +72,8 @@ export function ImpostorSettings({ config, editable, onChange }: GameSettingsPro
           />
         </>
       )}
-      <ChipPicker label="Temas das palavras" options={Object.keys(IMPOSTOR_WORDS)} selected={config.categories} onToggle={toggle} disabled={!editable} />
+      <ChipPicker label="Temas da Bíblia" options={BIBLE_CATEGORIES} selected={config.categories} onToggle={toggle} disabled={!editable} />
+      <ChipPicker label="Outros temas" options={EXTRA_CATEGORIES} selected={config.categories} onToggle={toggle} disabled={!editable} />
     </SettingsCard>
   )
 }

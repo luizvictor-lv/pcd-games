@@ -53,6 +53,7 @@ Fonte Bricolage Grotesque. Sons por WebAudio (`src/lib/sound.ts`).
 - Testes em `tests/corridas.test.ts` e `tests/brincadeiras.test.ts`.
 
 ## Impostor presencial
+- Temas extras (Harry Potter, Marvel) em `EXTRA_WORDS`, `src/games/impostor/data.ts`. Vêm desmarcados.
 - Escolha "Presencial" nas regras do Impostor (`config.live`). O app só entrega as cartas: sem tempo, votação ou pontos, e rodadas sem limite.
 - Tela em `LiveScreen.tsx` e `LiveCard.tsx`. A carta tem a mesma cor e o mesmo som para todos, para não entregar o impostor de longe.
 - O anfitrião revela e começa a próxima (`manualNext` em `src/games/types.ts`).
